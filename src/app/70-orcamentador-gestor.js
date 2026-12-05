@@ -290,16 +290,34 @@
     });
     if (!ok) return;
 
+    /* Telefone igual identifica a pessoa. Nome igual, não: dois "João Silva"
+     * diferentes virariam um cadastro só e o histórico se misturaria. Com
+     * só o nome batendo, quem decide é o proprietário. (Auditoria I-03) */
+    var foneDig = D.onlyDigits(fone);
+    var cliente = null;
+    if (foneDig.length >= 10) {
+      cliente = S.state.customers.filter(function (c) { return D.onlyDigits(c.phone || '') === foneDig; })[0] || null;
+    }
+    if (!cliente) {
+      var homonimo = S.state.customers.filter(function (c) {
+        return (c.name || '').trim().toLowerCase() === nome.toLowerCase();
+      })[0];
+      if (homonimo) {
+        var usar = await UI.confirm({
+          title: 'Já existe um cliente "' + homonimo.name + '"',
+          message: 'É a mesma pessoa?',
+          detail: 'Cadastrado' + (homonimo.phone ? ' com o telefone ' + D.formatPhone(homonimo.phone) : ' sem telefone')
+            + '. O pedido chegou ' + (fone ? 'com o telefone ' + D.formatPhone(fone) : 'sem telefone') + '. '
+            + 'Se não tiver certeza, crie um cadastro novo: juntar pessoas diferentes mistura o histórico.',
+          confirmLabel: 'É a mesma pessoa', cancelLabel: 'Criar cadastro novo'
+        });
+        if (usar) cliente = homonimo;
+      }
+    }
+
     el.disabled = true;
     try {
-      var cliente = null;
-      var iguais = S.state.customers.filter(function (c) {
-        return (fone && D.onlyDigits(c.phone || '') === D.onlyDigits(fone)) ||
-               (c.name || '').toLowerCase() === nome.toLowerCase();
-      });
-      if (iguais.length) {
-        cliente = iguais[0];
-      } else {
+      if (!cliente) {
         cliente = { id: S.newId('c'), name: nome, kind: 'pf', phone: fone, notes: 'Veio pelo orçamentador do site.' };
         await S.saveEntity('customer', cliente, true);
       }

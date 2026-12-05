@@ -538,7 +538,7 @@ var Commerce = (function () {
           <select id="tz">
             <option value="">— não definida —</option>
             ${Object.keys(zones).map(function (k) {
-              return h`<option value="${k}" ${q.travelZoneId === k ? UI.raw('selected') : ''}>${zones[k].name} — ${D.formatBRL(zones[k].costCents)}</option>`;
+              return h`<option value="${k}" ${q.travelZoneId === k ? UI.raw('selected') : ''}>${zones[k].name} — ${D.formatBRL(D.intOr(zones[k].valueCents, 0))}</option>`;
             })}
           </select></div>
         <div class="fld"><span class="lbl">Como cobrar</span>

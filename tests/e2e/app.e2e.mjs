@@ -172,13 +172,112 @@ test('gestor: painel sem rolagem horizontal no celular', async () => {
   await ctx.close();
 });
 
-test('gestor: seletor de deslocamento mostra o valor da região', {
-  todo: 'BUG CONHECIDO (AUDITORIA I-01): a tela lê zones[k].costCents, campo que não existe; aparece "R$ NaN,NaN". O cálculo do total usa valueCents e está correto.'
-}, async () => {
+test('gestor: seletor de deslocamento mostra o valor da região (correção I-01)', async () => {
   const { page, ctx } = await abrir({ stub: platformStub({ seed: seedGestor() }), hash: '#/quotes/q1' });
   await page.waitForFunction(() => window.Store && window.Store.state.ready);
   await page.click('[data-act="q-travel"]');
   const opcoes = await page.locator('#tz option').allInnerTexts();
   await ctx.close();
-  assert.ok(opcoes.some((t) => t.includes('Diadema — R$ 10,00')), opcoes.join(' | '));
+  assert.ok(opcoes.includes('Diadema — R$ 10,00'), opcoes.join(' | '));
+  assert.ok(opcoes.includes('ABC (S. André, S. Bernardo, S. Caetano) — R$ 15,00'), opcoes.join(' | '));
+  assert.equal(opcoes.some((t) => t.includes('NaN')), false);
+});
+
+/* ---------------- I-02: o dono não se tranca para fora ---------------- */
+
+test('gestor: o dono não consegue rebaixar a própria função (correção I-02)', async () => {
+  const { page, ctx } = await abrir({ stub: platformStub({ seed: seedGestor() }), hash: '#/dash' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  await assert.rejects(page.evaluate(() => Store.setMembership('u_owner', 'sales')), /continua como Proprietário/);
+  assert.equal(await page.evaluate(() => Store.state.role), 'owner');
+  assert.equal(await page.evaluate(() => Store.can('member.manage')), true);
+  // continua podendo definir a função das outras pessoas
+  await page.evaluate(() => Store.setMembership('u_outra', 'production'));
+  assert.equal(await page.evaluate(() => Store.state.memberships.u_outra.role), 'production');
+  await ctx.close();
+});
+
+test('gestor: dono que já tinha se rebaixado volta a ser Proprietário (correção I-02)', async () => {
+  const seed = seedGestor();
+  seed['memberships/u_owner'] = { id: 'u_owner', organizationId: 'org_dn', role: 'sales' };
+  const { page, ctx } = await abrir({ stub: platformStub({ seed }), hash: '#/dash' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  assert.equal(await page.evaluate(() => Store.state.role), 'owner');
+  assert.equal(await page.evaluate(() => Store.can('price_rule.manage')), true);
+  await ctx.close();
+});
+
+test('gestor: restaurar backup com a função antiga do dono não rebaixa nem acusa falha (correção I-02)', async () => {
+  const { page, ctx } = await abrir({ stub: platformStub({ seed: seedGestor() }), hash: '#/dash' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const r = await page.evaluate(() => Store.importBackup(Store.parseBackup(JSON.stringify({
+    format: 'dn-gestao-adesivos', backupVersion: 1, organizationId: 'org_dn',
+    memberships: [{ id: 'u_owner', role: 'sales' }, { id: 'u_func', role: 'production' }]
+  }))));
+  assert.deepEqual(r.failed, []);
+  assert.equal(await page.evaluate(() => Store.state.role), 'owner');
+  assert.equal(await page.evaluate(() => Store.state.memberships.u_func.role), 'production');
+  await ctx.close();
+});
+
+/* ---------------- I-03: homônimos na importação ---------------- */
+
+function soma(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0; }
+  return ('0000000' + h.toString(16)).slice(-8);
+}
+function codigoDN1({ nome, fone }) {
+  const corpo = ['s_mx9b40mnmvmdt', '', '', '', 1, 'diadema', '', 18000, 'b6abef39', nome, fone, ''].join('|');
+  return 'DN1|' + corpo + '|' + soma(corpo);
+}
+function seedImportacao() {
+  const seed = seedGestor();
+  seed['products/s_mx9b40mnmvmdt'] = { id: 's_mx9b40mnmvmdt', organizationId: 'org_dn', name: 'Instalação do perfurado no vidro traseiro',
+    basis: 'fixed', status: 'active', priceCents: 18000, requiresArtwork: true, requiresVisit: true };
+  seed['customers/c_maria'] = { id: 'c_maria', organizationId: 'org_dn', name: 'Maria Souza', kind: 'pf', phone: '11911112222' };
+  return seed;
+}
+async function importar(page, codigo, respostaHomonimo) {
+  await page.fill('[data-pb-cod]', codigo);
+  await page.click('[data-act="pb-importar"]');
+  await page.locator('[data-yes]').last().click();                 // "Montar"
+  if (respostaHomonimo) {
+    const sheet = page.locator('.sheet, [role="dialog"]', { hasText: 'Já existe um cliente' }).last();
+    await sheet.waitFor();
+    await sheet.locator(respostaHomonimo === 'mesma' ? '[data-yes]' : '[data-no]').click();
+  }
+  await page.waitForFunction(() => location.hash.startsWith('#/quotes/'));
+  return page.evaluate(() => {
+    const q = Store.quoteById(location.hash.split('/')[2]);
+    return { customerId: q.customerId, clientes: Store.state.customers.length };
+  });
+}
+
+test('importação: mesmo nome com telefone diferente → pergunta; "criar novo" não mistura (correção I-03)', async () => {
+  const { page, ctx } = await abrir({ stub: platformStub({ seed: seedImportacao() }), hash: '#/settings/publico' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const antes = await page.evaluate(() => Store.state.customers.length);
+  const r = await importar(page, codigoDN1({ nome: 'Maria Souza', fone: '11933334444' }), 'novo');
+  assert.notEqual(r.customerId, 'c_maria');
+  assert.equal(r.clientes, antes + 1);
+  await ctx.close();
+});
+
+test('importação: mesmo nome, proprietário confirma que é a mesma pessoa (correção I-03)', async () => {
+  const { page, ctx } = await abrir({ stub: platformStub({ seed: seedImportacao() }), hash: '#/settings/publico' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const r = await importar(page, codigoDN1({ nome: 'maria souza', fone: '' }), 'mesma');
+  assert.equal(r.customerId, 'c_maria');
+  await ctx.close();
+});
+
+test('importação: telefone igual identifica o cliente sem perguntar (correção I-03)', async () => {
+  const { page, ctx } = await abrir({ stub: platformStub({ seed: seedImportacao() }), hash: '#/settings/publico' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const antes = await page.evaluate(() => Store.state.customers.length);
+  const r = await importar(page, codigoDN1({ nome: 'Maria S.', fone: '11911112222' }), null);
+  assert.equal(r.customerId, 'c_maria');
+  assert.equal(r.clientes, antes);
+  await ctx.close();
 });

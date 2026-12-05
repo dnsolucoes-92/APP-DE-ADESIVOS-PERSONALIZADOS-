@@ -121,6 +121,12 @@ var Store = (function () {
 
   function resolveRole() {
     var me = state.me;
+    /* O dono do artefato é sempre Proprietário. Uma atribuição gravada
+     * (por engano na tela de Equipe ou vinda de um backup) não pode tirar
+     * dele o acesso a preços, equipe e backup: ele não teria como desfazer
+     * pela tela. E restringir o dono não protege nada, porque o banco
+     * deixa o dono gravar tudo de qualquer forma. (Auditoria I-02) */
+    if (me.isOwner) { state.roleSource = 'dono do artefato'; return 'owner'; }
     var assigned = state.memberships[me.id] && state.memberships[me.id].role;
     if (assigned) { state.roleSource = 'atribuída pelo proprietário'; return capRole(assigned, me); }
     state.roleSource = 'derivada da plataforma';
@@ -309,6 +315,11 @@ var Store = (function () {
 
   async function setMembership(userId, role) {
     assertCan('member.manage');
+    if (userId === state.me.id && state.me.isOwner && role !== 'owner') {
+      var e = new Error('Você é o dono desta ferramenta e continua como Proprietário. A função só pode ser trocada para as outras pessoas da equipe.');
+      e.code = 'OWNER_SELF_DEMOTION';
+      throw e;
+    }
     var rec = { id: userId, organizationId: ORG_ID, role: role, updatedAt: new Date().toISOString(), updatedBy: state.me.id };
     await colSet('memberships', userId, rec);
     state.memberships[userId] = rec;
@@ -558,6 +569,8 @@ var Store = (function () {
     var mems = data.memberships || [];
     for (var m = 0; m < mems.length; m++) {
       try {
+        /* a função do próprio dono não vem de arquivo: ele é sempre Proprietário */
+        if (mems[m].id === state.me.id && state.me.isOwner) continue;
         if (mems[m].id && mems[m].role) await setMembership(mems[m].id, mems[m].role);
       } catch (e) { failed.push('memberships/' + mems[m].id + ': ' + (e.message || e)); }
     }
