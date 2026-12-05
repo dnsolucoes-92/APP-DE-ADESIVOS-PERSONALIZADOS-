@@ -19,7 +19,7 @@ Clientes, orçamentos, pedidos e pagamentos ficam só no banco do artifact (24 d
 **Impacto:** perda total dos dados operacionais. **Evidência:** [código] `20-store.js` (`load`, `buildBackup`) e leitura do uso do banco.
 **Recomendação imediata (sem código):** baixar um backup agora e manter uma rotina semanal, guardando o arquivo fora do celular e fora do repositório. **Recomendação estrutural:** backend próprio com backup automático (ver `docs/ARQUITETURA.md`, fase 2).
 
-### C-02 · As funções de equipe (comercial, produção) só são respeitadas no navegador
+### C-02 · As funções de equipe (comercial, produção) só são respeitadas no navegador · 🟡 **RESOLVIDO EM PARTE na versão Cloudflare** (gravação validada no servidor; leitura e conteúdo ainda no app; ver `BACKEND.md`). Continua aberto no artifact.
 O servidor da plataforma conhece apenas dois níveis: **dono** e **quem pode editar** (`platform/artifact-declaration.json`). A separação entre administrador, comercial e produção é feita em JavaScript, dentro do navegador (`Rbac.assert`). Quem tem nível de edição na plataforma pode gravar diretamente em pedidos, pagamentos e auditoria pelo console do navegador, ignorando a função atribuída. A própria tela de Equipe já avisa disso.
 **Hoje:** o artifact é compartilhado **só com o dono**, então não há como explorar. **Passa a ser crítico** no momento em que alguém da equipe receber acesso de edição.
 **Evidência:** [código] regras do banco + `20-store.js` (`capRole`, `saveEntity` sem verificação de servidor).
@@ -56,7 +56,7 @@ No gestor, um orçamento novo nasce com o modo padrão da tabela (`50-comercial-
 **Evidência:** [código] `50-comercial-orcamentos.js` (`recalcTotals`).
 **Impacto:** só a margem exibida; o preço cobrado não muda. **Precisa de decisão do proprietário:** como o deslocamento deve entrar na margem.
 
-### I-06 · A trilha de auditoria pode ser apagada por quem grava
+### I-06 · A trilha de auditoria pode ser apagada por quem grava · ✅ **RESOLVIDO na versão Cloudflare** (gatilhos no banco + autor definido pelo servidor). Continua aberto no artifact.
 A coleção `audit` tem a mesma regra de gravação das demais (`admin`). Limitação conhecida e avisada na própria tela.
 **Evidência:** [código] + regras do banco. **Correção:** armazenamento de auditoria somente-acréscimo no backend próprio.
 

@@ -1,6 +1,6 @@
 # Proposta: backend próprio sem custo
 
-**Condição do proprietário:** custo zero. **Status:** proposta. Nada foi criado nem implementado.
+**Condição do proprietário:** custo zero. **Status:** aprovada pelo proprietário. Etapas 1 a 3 implementadas e testadas **localmente** (ver `docs/BACKEND.md`). Nada foi criado na conta da Cloudflare ainda.
 
 ## O que o backend resolve
 
@@ -22,7 +22,7 @@
 | Ao estourar o limite | As consultas falham até o dia seguinte (**nunca cobra**) | Restrições ou pausa | — |
 | Limites relevantes | 500 MB por banco; limites diários de leitura e escrita muito acima do uso de uma gráfica (o banco atual tem 15 KB) | 500 MB; 2 projetos ativos | 25 mil documentos |
 | Você já usa | **Sim**: 4 bancos DN na sua conta (limite gratuito: 10) | Não verificado | Sim |
-| Login da equipe | Cloudflare Access, grátis até 50 pessoas (código por e-mail) | Supabase Auth | Conta Claude |
+| Login da equipe | Link de acesso próprio (ADR-010); Cloudflare Access fica como opção | Supabase Auth | Conta Claude |
 
 **Recomendação: Cloudflare.** É a única opção sem custo que tem backup automático e não pausa sozinha, e você já tem a conta e a experiência com ela.
 **Descartado: Supabase Free.** Um sistema comercial que "dorme" depois de uma semana parada e não tem backup automático é pior que o cenário atual.
@@ -41,7 +41,7 @@ Fontes: [limites do D1](https://developers.cloudflare.com/d1/platform/limits), [
 1. Banco D1 `dn-adesivos-hml` (homologação) e API em Worker que valida a função em toda gravação.
 2. Nova camada `Store` falando com a API, com as mesmas funções que as telas já usam.
 3. Testes atuais rodando contra a API real de homologação.
-4. Login da equipe com Cloudflare Access.
+4. Login da equipe por link de acesso (API pronta; falta a tela de criar acessos).
 5. Ensaio de migração com uma cópia do backup, em homologação.
 6. Com sua aprovação: banco de produção, migração real e novo endereço.
 

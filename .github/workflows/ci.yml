@@ -18,3 +18,5 @@ jobs:
         run: npm test
       - name: Testes no navegador
         run: npm run test:e2e
+      - name: Versão Cloudflare (Worker e banco D1 locais, sem conta)
+        run: npm run test:cf

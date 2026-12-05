@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-05: backend Cloudflare implementado e testado localmente (artifact intocado)
+- API em Worker com banco D1 (`backend/`): sessão por link de acesso, documentos, gestão de acessos.
+- O servidor valida a função em toda gravação (C-02, parcial: leitura e conteúdo ainda no app).
+- Auditoria somente-acréscimo no banco, com autor definido pelo servidor (I-06 resolvido na versão Cloudflare).
+- Adaptador `src/platform/cf-adapter.js` e build `dist-cf/`; nenhuma tela alterada; `npm run verify` continua igual.
+- 8 testes novos do app real contra o Worker real (`npm run test:cf`), incluídos no CI.
+- Playwright fixado em 1.63.0 (versão do navegador instalado); wrangler como dependência de desenvolvimento.
+- **Nada foi publicado na Cloudflare e nenhum dado de produção foi migrado.**
+
 ## 2026-12-05: versão publicada `1796507189-09ab` (correções autorizadas)
 - **I-01:** o seletor de deslocamento do orçamento mostrava "R$ NaN,NaN"; agora mostra o valor da região. O total já estava correto.
 - **I-02:** o dono do artifact não perde mais o acesso de Proprietário: nem por atribuição na tela de Equipe, nem por backup restaurado. Quem já tinha se rebaixado volta a ser Proprietário.

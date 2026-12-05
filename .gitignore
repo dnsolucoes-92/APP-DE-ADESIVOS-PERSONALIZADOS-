@@ -7,3 +7,8 @@ test-results/
 # backups da ferramenta têm dados de clientes: nunca versionar
 dn-gestao-adesivos*.json
 backup*.json
+dist-cf
+.wrangler
+backend/.wrangler
+.dev.vars
+acesso-proprietario*.txt

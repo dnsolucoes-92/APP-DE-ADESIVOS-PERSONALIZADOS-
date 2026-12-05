@@ -45,3 +45,16 @@ Decisões anteriores à migração foram reconstruídas a partir dos comentário
 
 ## ADR-009 · Nenhuma correção durante a auditoria inicial (2026-12-05)
 **Decisão:** os problemas encontrados ficam registrados em `AUDITORIA.md` com evidência e correção proposta, mas não são corrigidos nesta etapa. Correções só com autorização do proprietário, uma por commit, cada uma com teste.
+
+## ADR-010 · Backend na Cloudflare com link de acesso, sem mexer no app (2026-12-05)
+**Contexto:** condição do proprietário: custo zero. As funções da equipe precisam valer no servidor (C-02).
+**Decisão:**
+1. **Worker + D1 + arquivos estáticos no mesmo Worker** (um endereço, sem CORS).
+2. **Adaptador da plataforma** (`src/platform/cf-adapter.js`) que imita `window.claude` em cima da API. O Store e as telas não mudam; o artifact continua idêntico (`npm run verify`).
+3. **Documentos no mesmo formato JSON** (`docs(col, id, data)`), para o backup e o restaurador continuarem valendo.
+4. **Entrada por link de acesso** com código de 256 bits, guardado só como hash SHA-256, trocado por cookie HttpOnly.
+**Alternativas descartadas:**
+- *Cloudflare Access:* grátis até 50 pessoas, mas não confirmei se o plano gratuito do Zero Trust exige cartão cadastrado. Fica como opção futura.
+- *Senha própria:* exigiria hash lento (PBKDF2) dentro do limite de 10 ms de CPU do plano gratuito, e senha escolhida por pessoa é mais fraca que um código aleatório.
+- *Reescrever o Store para uma API REST por entidade:* mais trabalho e risco, sem ganho agora.
+**Consequência:** a pessoa entra uma vez por aparelho pelo link. Perdeu o celular: o proprietário revoga e gera outro.

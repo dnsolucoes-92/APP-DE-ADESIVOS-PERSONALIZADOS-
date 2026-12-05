@@ -18,11 +18,14 @@ src/
   core/                   regras de negócio puras (domínio, preço, permissões, fluxos, tabela pública)
   app/                    persistência, interface e telas
   styles/  shell/         CSS e moldura do HTML
+src/platform/             adaptador da versão Cloudflare (não entra no artifact)
+backend/                  API (Worker), esquema do banco D1 e configuração
 public/                   precos-publicos.json e imagens
 platform/                 declaração do artifact (regras de acesso do banco no servidor)
 scripts/                  build, verificação de fidelidade, servidor local, extração
 tests/unit/               testes do núcleo (node:test)
 tests/e2e/                testes no navegador (Playwright/Chromium)
+tests/cf/                 versão Cloudflare: app real contra Worker real
 docs/                     regras de negócio, auditoria, arquitetura, decisões
 build.manifest.json       ordem de montagem de dist/index.html
 ```
@@ -36,7 +39,7 @@ npm install                          # instala o Playwright (só para os testes 
 npx playwright install chromium      # baixa o navegador dos testes, se ainda não tiver
 ```
 
-O app não tem dependências de execução nem variáveis de ambiente (ver `.env.example`).
+O app não tem dependências de execução nem variáveis de ambiente (ver `.env.example`). O `wrangler` só é usado para a versão Cloudflare.
 
 ## Comandos
 
@@ -47,6 +50,8 @@ O app não tem dependências de execução nem variáveis de ambiente (ver `.env
 | `npm start` | Monta e serve em http://127.0.0.1:8080 (abre o **orçamentador público**; o gestor precisa do banco da plataforma) |
 | `npm test` | Testes do núcleo |
 | `npm run test:e2e` | Testes no Chromium |
+| `npm run build:cf` / `npm run cf:dev` | Monta e sobe localmente a versão Cloudflare (ver `docs/BACKEND.md`) |
+| `npm run test:cf` | App real contra o Worker e o banco D1 locais |
 | `npm run check` | Tudo acima |
 
 ## Como alterar e publicar
@@ -62,7 +67,8 @@ O app não tem dependências de execução nem variáveis de ambiente (ver `.env
 - `docs/AUDITORIA.md`: problemas encontrados, limitações e o que está ou não verificado
 - `docs/ARQUITETURA.md`: módulos, dados, fluxos e evolução recomendada
 - `docs/DECISOES.md`: decisões arquiteturais
-- `docs/PROPOSTA-BACKEND.md`: backend próprio sem custo (proposta)
+- `docs/PROPOSTA-BACKEND.md`: backend próprio sem custo (aprovada)
+- `docs/BACKEND.md`: como o backend funciona, o que ele garante e o que ainda não
 
 ## Segurança e dados
 
