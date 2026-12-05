@@ -1,35 +1,189 @@
 {
-  "comment": "Ordem de montagem de dist/index.html. 'lines' é o intervalo (inclusivo) no original de onde cada arquivo foi extraído; serve só para auditoria e para scripts/extract-from-original.mjs.",
+  "comment": "Ordem de montagem de dist/index.html. 'lines' é o intervalo (inclusivo) no original de onde cada arquivo foi extraído; serve só para auditoria e para scripts/extract-from-original.mjs. 'baseline' é a última versão publicada no artifact: npm run verify compara dist/ com ela (ADR-007).",
   "original": "original/artifact-v1796427845-f9e0/index.html",
+  "baseline": "original/artifact-v1796507189-09ab/index.html",
   "parts": [
-    { "file": "src/shell/10-head.html",                        "lines": [1, 12] },
-    { "file": "src/styles/10-design-system.css",               "lines": [13, 323] },
-    { "file": "src/styles/20-orcamentador-cliente.css",        "lines": [324, 446] },
-    { "file": "src/shell/20-body.html",                        "lines": [447, 457] },
-    { "file": "src/core/domain.js",                            "lines": [458, 675] },
-    { "file": "src/core/pricing.js",                           "lines": [676, 930] },
-    { "file": "src/core/rbac.js",                              "lines": [931, 1055] },
-    { "file": "src/core/workflow.js",                          "lines": [1056, 1268] },
-    { "file": "src/core/publico.js",                           "lines": [1269, 1404] },
-    { "file": "src/core/seed.js",                              "lines": [1405, 1542] },
-    { "file": "src/app/20-store.js",                           "lines": [1543, 2150] },
-    { "file": "src/app/30-ui.js",                              "lines": [2151, 2369] },
-    { "file": "src/app/40-app-shell-catalogo.js",              "lines": [2370, 2971] },
-    { "file": "src/app/50-comercial-orcamentos.js",            "lines": [2972, 3689] },
-    { "file": "src/app/51-comercial-pedidos-clientes.js",      "lines": [3690, 4124] },
-    { "file": "src/app/60-operacao-producao-precos.js",        "lines": [4125, 4516] },
-    { "file": "src/app/61-operacao-produtos-equipe.js",        "lines": [4517, 4886] },
-    { "file": "src/app/65-app-backup.js",                      "lines": [4887, 5110] },
-    { "file": "src/app/70-orcamentador-gestor.js",             "lines": [5111, 5438] },
-    { "file": "src/app/71-infinitepay.js",                     "lines": [5439, 5519] },
-    { "file": "src/app/72-documento-proposta.js",              "lines": [5520, 5723] },
-    { "file": "src/app/75-cliente.js",                         "lines": [5724, 6393] },
-    { "file": "src/app/90-boot.js",                            "lines": [6394, 6491] },
-    { "file": "src/shell/90-tail.html",                        "lines": [6492, 6492] }
+    {
+      "file": "src/shell/10-head.html",
+      "lines": [
+        1,
+        12
+      ]
+    },
+    {
+      "file": "src/styles/10-design-system.css",
+      "lines": [
+        13,
+        323
+      ]
+    },
+    {
+      "file": "src/styles/20-orcamentador-cliente.css",
+      "lines": [
+        324,
+        446
+      ]
+    },
+    {
+      "file": "src/shell/20-body.html",
+      "lines": [
+        447,
+        457
+      ]
+    },
+    {
+      "file": "src/core/domain.js",
+      "lines": [
+        458,
+        675
+      ]
+    },
+    {
+      "file": "src/core/pricing.js",
+      "lines": [
+        676,
+        930
+      ]
+    },
+    {
+      "file": "src/core/rbac.js",
+      "lines": [
+        931,
+        1055
+      ]
+    },
+    {
+      "file": "src/core/workflow.js",
+      "lines": [
+        1056,
+        1268
+      ]
+    },
+    {
+      "file": "src/core/publico.js",
+      "lines": [
+        1269,
+        1404
+      ]
+    },
+    {
+      "file": "src/core/seed.js",
+      "lines": [
+        1405,
+        1542
+      ]
+    },
+    {
+      "file": "src/app/20-store.js",
+      "lines": [
+        1543,
+        2150
+      ]
+    },
+    {
+      "file": "src/app/30-ui.js",
+      "lines": [
+        2151,
+        2369
+      ]
+    },
+    {
+      "file": "src/app/40-app-shell-catalogo.js",
+      "lines": [
+        2370,
+        2971
+      ]
+    },
+    {
+      "file": "src/app/50-comercial-orcamentos.js",
+      "lines": [
+        2972,
+        3689
+      ]
+    },
+    {
+      "file": "src/app/51-comercial-pedidos-clientes.js",
+      "lines": [
+        3690,
+        4124
+      ]
+    },
+    {
+      "file": "src/app/60-operacao-producao-precos.js",
+      "lines": [
+        4125,
+        4516
+      ]
+    },
+    {
+      "file": "src/app/61-operacao-produtos-equipe.js",
+      "lines": [
+        4517,
+        4886
+      ]
+    },
+    {
+      "file": "src/app/65-app-backup.js",
+      "lines": [
+        4887,
+        5110
+      ]
+    },
+    {
+      "file": "src/app/70-orcamentador-gestor.js",
+      "lines": [
+        5111,
+        5438
+      ]
+    },
+    {
+      "file": "src/app/71-infinitepay.js",
+      "lines": [
+        5439,
+        5519
+      ]
+    },
+    {
+      "file": "src/app/72-documento-proposta.js",
+      "lines": [
+        5520,
+        5723
+      ]
+    },
+    {
+      "file": "src/app/75-cliente.js",
+      "lines": [
+        5724,
+        6393
+      ]
+    },
+    {
+      "file": "src/app/90-boot.js",
+      "lines": [
+        6394,
+        6491
+      ]
+    },
+    {
+      "file": "src/shell/90-tail.html",
+      "lines": [
+        6492,
+        6492
+      ]
+    }
   ],
   "static": [
-    { "from": "public/precos-publicos.json", "to": "precos-publicos.json" },
-    { "from": "public/assets/icone.png",     "to": "assets/icone.png" },
-    { "from": "public/assets/simbolo.webp",  "to": "assets/simbolo.webp" }
+    {
+      "from": "public/precos-publicos.json",
+      "to": "precos-publicos.json"
+    },
+    {
+      "from": "public/assets/icone.png",
+      "to": "assets/icone.png"
+    },
+    {
+      "from": "public/assets/simbolo.webp",
+      "to": "assets/simbolo.webp"
+    }
   ]
 }
