@@ -2,7 +2,8 @@
 
 - **Data:** 2026-12-05
 - **Base auditada:** artifact versão `1796427845-f9e0`, extraído em `src/` com fidelidade byte a byte (`npm run verify`)
-- **Regra desta etapa:** nenhuma funcionalidade foi alterada. Os problemas abaixo estão **registrados, não corrigidos**, e aguardam autorização.
+- **Regra desta etapa:** nenhuma funcionalidade foi alterada durante a auditoria.
+- **Atualização de 2026-12-05 (versão publicada `1796507189-09ab`):** I-01, I-02 e I-03 **corrigidos** com autorização do proprietário, cada um com testes que falham na versão antiga e passam na nova. I-07 confirmado pelo proprietário. Os demais itens continuam registrados e aguardando decisão.
 
 Legenda das evidências:
 - **[teste]**: reproduzido por teste automatizado deste repositório
@@ -28,21 +29,21 @@ O servidor da plataforma conhece apenas dois níveis: **dono** e **quem pode edi
 
 ## 2. Problemas importantes
 
-### I-01 · O seletor de deslocamento mostra "R$ NaN,NaN" · **confirmado**
+### I-01 · O seletor de deslocamento mostra "R$ NaN,NaN" · ✅ **CORRIGIDO** em `1796507189-09ab`
 No orçamento do gestor, **Deslocamento → Região do atendimento** lista todas as regiões como "Diadema — R$ NaN,NaN". A tela lê `zones[k].costCents`, mas as zonas guardam o valor em `valueCents`. **O total do orçamento está correto**: o cálculo usa `Pricing.priceTravel`, que lê `valueCents`.
 **Evidência:** [navegador] + [teste] marcado como `todo` em `tests/e2e/app.e2e.mjs`. **Local:** `src/app/50-comercial-orcamentos.js:541`.
-**Correção proposta:** trocar `costCents` por `valueCents` (uma palavra). Esforço: 5 min mais o teste.
+**Correção aplicada:** a tela lê `valueCents`. Teste: `app.e2e.mjs`, "seletor de deslocamento… (correção I-01)".
 
-### I-02 · O proprietário pode tirar o próprio acesso de gestão
+### I-02 · O proprietário pode tirar o próprio acesso de gestão · ✅ **CORRIGIDO** em `1796507189-09ab`
 Em **Configuração › Equipe** não há trava para a própria função. Se o dono se atribuir "Comercial", ou restaurar um backup que traga isso, perde na hora o acesso a preços, equipe e backup, e **não consegue desfazer pela tela**.
 **Evidência:** [navegador] a função mudou de `owner` para `sales` e `member.manage` ficou negado. Que o bloqueio persiste após recarregar é [código] (`resolveRole` prioriza a atribuição gravada); o banco simulado dos testes não persiste entre recargas.
 **Recuperação hoje:** apagar o documento `memberships/<id do dono>` pelas ferramentas de banco da plataforma.
-**Correção proposta:** impedir que o dono rebaixe a si mesmo, ou ignorar atribuição para quem é dono na plataforma. Esforço: ~1 h.
+**Correção aplicada:** (1) quem é dono do artifact na plataforma é sempre Proprietário, o que também destrava quem já tinha se rebaixado; (2) a tela de Equipe recusa o rebaixamento do próprio dono com mensagem clara; (3) a restauração de backup ignora a função antiga do dono sem acusar falha. Três testes.
 
-### I-03 · A importação do orçamentador pode juntar clientes diferentes com o mesmo nome
+### I-03 · A importação do orçamentador pode juntar clientes diferentes com o mesmo nome · ✅ **CORRIGIDO** em `1796507189-09ab`
 Ao montar o orçamento a partir do código DN1, o cliente existente é escolhido por **telefone igual OU nome igual** (sem diferenciar maiúsculas). Dois "João Silva" diferentes viram o mesmo cadastro, e o orçamento cai no histórico errado.
 **Evidência:** [código] `70-orcamentador-gestor.js`, handler `pb-importar`.
-**Correção proposta:** associar automaticamente só por telefone; por nome, perguntar. Esforço: ~1 h.
+**Correção aplicada:** reaproveita o cadastro automaticamente só com telefone igual (10 dígitos ou mais). Com nome igual, pergunta "É a mesma pessoa?", e a opção segura é criar cadastro novo. Três testes.
 
 ### I-04 · O orçamentador público ignora o modo de cobrança do deslocamento (divergência latente)
 No gestor, um orçamento novo nasce com o modo padrão da tabela (`50-comercial-orcamentos.js:141`): com "Não cobrar", o deslocamento não entra no total; com "Embutir", entra sem linha. No orçamentador público (`75-cliente.js`, `calcular`), o deslocamento da região **sempre** soma e **sempre** aparece como linha, qualquer que seja o modo.
@@ -59,7 +60,7 @@ No gestor, um orçamento novo nasce com o modo padrão da tabela (`50-comercial-
 A coleção `audit` tem a mesma regra de gravação das demais (`admin`). Limitação conhecida e avisada na própria tela.
 **Evidência:** [código] + regras do banco. **Correção:** armazenamento de auditoria somente-acréscimo no backend próprio.
 
-### I-07 · O formato do link de pagamento InfinitePay não foi validado formalmente
+### I-07 · O formato do link de pagamento InfinitePay não foi validado formalmente · ✅ **CONFIRMADO pelo proprietário** (link funciona)
 `https://pay.infinitepay.io/<tag>/<valor>` foi tirado de um exemplo, não de documentação. O próprio código pede "um teste de R$ 1,00 antes de ir para cliente". A InfinitePay também não avisa o sistema quando o cliente paga: o pagamento é lançado à mão.
 **Evidência:** [código] `src/core/publico.js`. **Ação:** o proprietário faz um pagamento real de R$ 1,00 pelo link gerado.
 
@@ -142,7 +143,7 @@ Existem no código, mas **não foram exercitadas** nesta auditoria:
 
 A suíte original (291 testes) **não foi preservada**. Esta suíte foi reconstruída:
 - `npm test`: 59 testes de núcleo (domínio, preço, permissões, fluxos, tabela pública).
-- `npm run test:e2e`: 9 testes no Chromium (8 passam; 1 marcado `todo`, que reproduz o I-01).
-- `npm run verify`: prova de que `src/` remonta exatamente o artifact original.
+- `npm run test:e2e`: 15 testes no Chromium, todos passando (inclui 7 das correções I-01, I-02 e I-03).
+- `npm run verify`: prova de que `src/` remonta exatamente a versão publicada no artifact.
 
 Os testes de gestor usam um **dublê da plataforma** (banco em memória). Eles provam a lógica do app, não o comportamento da plataforma real.

@@ -8,7 +8,7 @@ Sistema de orçamento, venda e gestão de serviços de instalação de adesivos 
 Hoje o app roda publicado como Claude Artifact:
 https://claude.ai/artifact/JFUTxxrm8cbuxAyCddQoPR
 
-> **Estado do repositório:** fonte recuperada do artifact publicado (versão `1796427845-f9e0`), com fidelidade byte a byte comprovada. Os arquivos-fonte e os testes originais não foram preservados; a suíte de testes atual foi reconstruída. Veja `docs/AUDITORIA.md`.
+> **Estado do repositório:** fonte recuperada do artifact (versão `1796427845-f9e0`) e evoluída; versão publicada atual: `1796507189-09ab`, com fidelidade byte a byte comprovada. Os arquivos-fonte e os testes originais não foram preservados; a suíte de testes atual foi reconstruída. Veja `docs/AUDITORIA.md`.
 
 ## Estrutura
 
@@ -62,6 +62,7 @@ O app não tem dependências de execução nem variáveis de ambiente (ver `.env
 - `docs/AUDITORIA.md`: problemas encontrados, limitações e o que está ou não verificado
 - `docs/ARQUITETURA.md`: módulos, dados, fluxos e evolução recomendada
 - `docs/DECISOES.md`: decisões arquiteturais
+- `docs/PROPOSTA-BACKEND.md`: backend próprio sem custo (proposta)
 
 ## Segurança e dados
 
