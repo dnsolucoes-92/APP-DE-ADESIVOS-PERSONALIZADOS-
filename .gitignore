@@ -1,0 +1,9 @@
+node_modules/
+dist/
+test-results/
+.DS_Store
+.env
+*.local
+# backups da ferramenta têm dados de clientes: nunca versionar
+dn-gestao-adesivos*.json
+backup*.json

@@ -1,0 +1,26 @@
+{
+  "comment": "Declaração do artifact na plataforma Claude (lida com read_declaration em 2026-12-05, versão 1796427845-f9e0). NÃO faz parte do index.html: é configuração do servidor da plataforma. As regras de banco abaixo são a única verificação de permissão feita no servidor. 'admin' = quem pode editar o artifact; 'owner' = dono.",
+  "contract": "0.2.101",
+  "capabilities": {
+    "assets": {},
+    "desktop": {},
+    "downloads": {},
+    "user": { "scopes": ["profile"] },
+    "db": {
+      "rules": [
+        { "path": "org", "read": "admin", "write": "owner" },
+        { "path": "rules", "read": "admin", "write": "owner" },
+        { "path": "memberships", "read": "admin", "write": "owner" },
+        { "path": "products", "read": "admin", "write": "admin" },
+        { "path": "customers", "read": "admin", "write": "admin" },
+        { "path": "quotes", "read": "admin", "write": "admin" },
+        { "path": "orders", "read": "admin", "write": "admin" },
+        { "path": "payments", "read": "admin", "write": "admin" },
+        { "path": "counters", "read": "admin", "write": "admin" },
+        { "path": "audit", "read": "admin", "write": "admin" }
+      ]
+    }
+  },
+  "sharing": "owner (apenas o dono, na data da leitura)",
+  "database_usage_at_migration": { "documents": 24, "bytes": 14867 }
+}
