@@ -50,6 +50,52 @@ async function abrir(hash = '', viewport = { width: 1280, height: 900 }) {
 }
 const pronto = (page) => page.waitForFunction(() => window.Store && window.Store.state.ready);
 
+
+/* Cliente monta o pedido no orçamentador público; devolve a página aberta no último passo. */
+async function montarNoPublico(nome, fone) {
+  const pub = await abrir('', { width: 390, height: 844 });
+  const p = pub.page;
+  await p.waitForSelector('[data-cli="servico"]');
+  await p.locator('[data-cli="servico"]', { hasText: 'Adesivo perfurado' }).first().click();
+  for (let i = 0; i < 6 && !/tamanho/.test(await p.locator('.cli-h1').innerText()); i++) await p.click('[data-cli="proximo"]');
+  await p.fill('[data-cli-campo="larguraCm"]', '100');
+  await p.fill('[data-cli-campo="alturaCm"]', '50');
+  for (let i = 0; i < 6 && !/Onde e quando/.test(await p.locator('.cli-h1').innerText()); i++) await p.click('[data-cli="proximo"]');
+  await p.selectOption('#cli-zona', 'diadema');
+  await p.fill('#cli-data', await p.getAttribute('#cli-data', 'min'));
+  await p.dispatchEvent('#cli-data', 'change');
+  for (let i = 0; i < 8 && !/Quase lá/.test(await p.locator('.cli-h1').innerText()); i++) await p.click('[data-cli="proximo"]');
+  await p.fill('#cli-nome', nome);
+  await p.dispatchEvent('#cli-nome', 'input');
+  const f = p.locator('#cli-fone');
+  if (await f.count()) { await f.fill(fone); await p.dispatchEvent('#cli-fone', 'input'); }
+  const href = await p.getAttribute('[data-cli-enviar]', 'href');
+  const codigo = decodeURIComponent(href.split('?text=')[1]).split('\n').find((l) => l.trim().startsWith('DN1|')).trim();
+  return Object.assign(pub, { codigo, href });
+}
+
+/* Cliente toca em "Enviar pelo WhatsApp" (o WhatsApp é interceptado no teste). */
+async function enviarPeloWhats(pub) {
+  await pub.ctx.route('https://wa.me/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'whatsapp' }));
+  const resp = pub.page.waitForResponse((r) => r.url().endsWith('/api/pedidos-site') && r.request().method() === 'POST');
+  const popup = pub.ctx.waitForEvent('page', { timeout: 3000 }).catch(() => null);
+  await pub.page.click('[data-cli-enviar]');
+  const r = await resp;
+  const pg = await popup;
+  const abriuWhats = (pg && pg.url().startsWith('https://wa.me/')) || pub.page.url().startsWith('https://wa.me/');
+  return { status: r.status(), abriuWhats };
+}
+
+function somaDN1(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0; }
+  return ('0000000' + h.toString(16)).slice(-8);
+}
+function codigoDN1(nome) {
+  const corpo = ['s_mx9b40mnmvmdt', '', '', '', 1, 'diadema', '', 18000, 'b6abef39', nome, '11900000000', ''].join('|');
+  return 'DN1|' + corpo + '|' + somaDN1(corpo);
+}
+
 test('sem sessão: a raiz abre o orçamentador do cliente (público)', async () => {
   const { ctx, page, erros } = await abrir('', { width: 390, height: 844 });
   await page.waitForSelector('.cli-h1');
@@ -189,4 +235,81 @@ test('proprietário não pode ser rebaixado nem revogado pela API', async () => 
   assert.equal((await api(w.ownerCode, 'PUT', 'doc/memberships/' + me.userId, { id: me.userId, role: 'sales' })).status, 409);
   assert.equal((await api(w.ownerCode, 'POST', 'people/' + me.userId + '/revoke')).status, 409);
   assert.equal((await api(w.ownerCode, 'GET', 'me')).body.role, 'owner');
+});
+
+/* ------------------------- pedidos do site ------------------------- */
+
+test('pedido do site: o cliente envia pelo WhatsApp e o pedido também chega ao gestor, que monta o orçamento', async () => {
+  const pub = await montarNoPublico('Carlos Site', '11955554444');
+  const env = await enviarPeloWhats(pub);
+  assert.equal(env.status, 201);
+  assert.ok(env.abriuWhats, 'o WhatsApp tem que continuar abrindo');
+  assert.deepEqual(pub.erros, []);
+  await pub.ctx.close();
+
+  const { ctx, page, erros } = await abrir('#acesso=' + w.ownerCode);
+  await pronto(page);
+  const abrirBtn = page.locator('[data-ps-abrir]');
+  await abrirBtn.waitFor();
+  assert.match(await abrirBtn.innerText(), /Pedidos do site \(\d+\)/);
+  await abrirBtn.click();
+  const item = page.locator('[data-ps-item]', { hasText: 'Carlos Site' });
+  await item.waitFor();
+  assert.match(await item.innerText(), /Adesivo perfurado|perfurado/i);
+  assert.match(await item.innerText(), /100 x 50 cm/);
+  await item.locator('[data-ps-montar]').click();
+  await page.locator('.sheet [data-yes], [role="dialog"] [data-yes]').last().click();   // "Montar" (confirmação que já existia)
+  await page.waitForFunction(() => location.hash.startsWith('#/quotes/'));
+  const quoteId = await page.evaluate(() => location.hash.split('/')[2]);
+  await page.waitForFunction(() => !window.dnPedidosSite.lista().some((p) => p.nome === 'Carlos Site'));
+
+  await page.reload();
+  await pronto(page);
+  const r = await page.evaluate((id) => { const q = Store.quoteById(id); const c = q && Store.customerById(q.customerId); return c && c.name; }, quoteId);
+  assert.equal(r, 'Carlos Site');
+  const pend = (await api(w.ownerCode, 'GET', 'pedidos-site')).body;
+  assert.equal(pend.some((p) => p.nome === 'Carlos Site'), false, 'pedido montado não pode voltar para a lista');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('pedido do site: descartar tira da lista sem criar orçamento', async () => {
+  assert.equal((await fetch(w.url + '/api/pedidos-site', { method: 'POST', headers: { 'x-dn': '1', 'content-type': 'application/json' },
+    body: JSON.stringify({ codigo: codigoDN1('Pedido Teste Descarte') }) })).status, 201);
+  const { ctx, page } = await abrir('#acesso=' + w.ownerCode);
+  await pronto(page);
+  const antes = await page.evaluate(() => Store.state.quotes.length);
+  await page.locator('[data-ps-abrir]').click();
+  const item = page.locator('[data-ps-item]', { hasText: 'Pedido Teste Descarte' });
+  await item.locator('[data-ps-descartar]').click();
+  await page.locator('.sheet [data-yes], [role="dialog"] [data-yes]').last().click();
+  await item.waitFor({ state: 'detached' });
+  assert.equal(await page.evaluate(() => Store.state.quotes.length), antes);
+  assert.equal((await api(w.ownerCode, 'GET', 'pedidos-site')).body.some((p) => p.nome === 'Pedido Teste Descarte'), false);
+  await ctx.close();
+});
+
+test('pedido do site: a API confere o código, ignora repetido, exige função para listar e limita abuso', async () => {
+  const pub = (b) => fetch(w.url + '/api/pedidos-site', { method: 'POST', headers: { 'x-dn': '1', 'content-type': 'application/json' }, body: JSON.stringify(b) });
+  assert.equal((await pub({ codigo: 'qualquer coisa' })).status, 400);
+  const bom = codigoDN1('Repetido');
+  assert.equal((await pub({ codigo: bom.replace('Repetido', 'Alterado') })).status, 400, 'código adulterado tem que ser recusado');
+  const r1 = await (await pub({ codigo: bom })).json();
+  const r2 = await (await pub({ codigo: bom })).json();
+  assert.equal(r1.novo, true);
+  assert.equal(r2.novo, false);
+  // sem sessão não lista
+  assert.equal((await fetch(w.url + '/api/pedidos-site')).status, 401);
+  // Produção não monta orçamento: não vê a lista
+  const prod = (await api(w.ownerCode, 'POST', 'people', { name: 'Produção Teste', role: 'production' })).body;
+  assert.equal((await api(prod.code, 'GET', 'pedidos-site')).status, 403);
+  // marcar duas vezes: a segunda é recusada
+  const lista = (await api(w.ownerCode, 'GET', 'pedidos-site')).body;
+  const rep = lista.find((p) => p.nome === 'Repetido');
+  assert.equal((await api(w.ownerCode, 'POST', 'pedidos-site/' + rep.id + '/status', { status: 'descartado' })).status, 200);
+  assert.equal((await api(w.ownerCode, 'POST', 'pedidos-site/' + rep.id + '/status', { status: 'importado' })).status, 409);
+  // limite por origem e hora
+  let viu429 = false;
+  for (let i = 0; i < 15 && !viu429; i++) viu429 = (await pub({ codigo: codigoDN1('Abuso ' + i) })).status === 429;
+  assert.ok(viu429, 'sem limite de envios');
 });

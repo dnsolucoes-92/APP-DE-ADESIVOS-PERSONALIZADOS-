@@ -10,7 +10,7 @@
 | C-02 · Funções da equipe só no navegador | Qualquer editor grava tudo | Cada gravação é validada no servidor pela função da pessoa |
 | I-06 · Auditoria apagável | Mesma regra das demais coleções | Auditoria somente-acréscimo |
 | I-08 · Numeração sem transação | Mitigação | Numeração atômica no banco |
-| Pedido do site | O cliente manda código pelo WhatsApp e alguém cola no gestor | O pedido pode entrar direto como "a revisar", e o WhatsApp continua funcionando |
+| Pedido do site | O cliente manda código pelo WhatsApp e alguém cola no gestor | ✅ Implementado (local): o pedido entra direto na lista "Pedidos do site" e o WhatsApp continua funcionando |
 
 ## Opções avaliadas (dez/2026)
 

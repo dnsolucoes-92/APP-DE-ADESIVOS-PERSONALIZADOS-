@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-05: pedido do site entra direto no gestor (versão Cloudflare, testado localmente)
+- O cliente continua enviando pelo WhatsApp; o mesmo pedido também chega ao sistema.
+- No gestor, o botão "Pedidos do site" lista os pedidos novos; "Montar orçamento" usa a importação que já existia.
+- API pública com conferência do código, repetido ignorado e limite de envios; lista só para quem cria orçamento.
+- 3 testes novos (11 no total da versão Cloudflare). Artifact intocado (`npm run verify` igual).
+
 ## 2026-12-05: backend Cloudflare implementado e testado localmente (artifact intocado)
 - API em Worker com banco D1 (`backend/`): sessão por link de acesso, documentos, gestão de acessos.
 - O servidor valida a função em toda gravação (C-02, parcial: leitura e conteúdo ainda no app).

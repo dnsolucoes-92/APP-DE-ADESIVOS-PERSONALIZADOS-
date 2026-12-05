@@ -16,6 +16,9 @@
  *   GET    /api/people                (proprietário) pessoas com acesso
  *   POST   /api/people                (proprietário) { name, role } → link de acesso, mostrado uma vez
  *   POST   /api/people/:userId/revoke (proprietário)
+ *   POST   /api/pedidos-site          (PÚBLICO) { codigo } pedido do orçamentador do cliente
+ *   GET    /api/pedidos-site          (quem monta orçamento) pedidos novos
+ *   POST   /api/pedidos-site/:id/status { status: importado|descartado, quoteId }
  * Todo o resto é servido dos arquivos estáticos (o app).
  * ===================================================================== */
 import Rbac from '../../src/core/rbac.js';
@@ -223,6 +226,86 @@ async function revokePerson(env, me, userId) {
   return json(200, { ok: true, revoked: r.meta.changes || 0 });
 }
 
+
+/* ---------------- pedidos do site (orçamentador do cliente) ---------------- */
+const DN1_CAMPOS = 12;
+const LIMITE_POR_HORA = 10;     // por origem
+const LIMITE_POR_DIA = 300;     // no total
+
+/* Mesma soma de verificação do app (75-cliente.js / 70-orcamentador-gestor.js). */
+export function somaDN1(s) {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0;
+  }
+  return ('0000000' + h.toString(16)).slice(-8);
+}
+
+/* Confere formato e soma. Devolve os campos ou null. */
+export function lerDN1(code) {
+  if (typeof code !== 'string' || code.length > 1000 || /[\r\n]/.test(code)) return null;
+  const partes = code.trim().split('|');
+  if (partes.length !== DN1_CAMPOS + 2 || partes[0] !== 'DN1') return null;
+  const crc = partes.pop();
+  partes.shift();
+  if (!/^[0-9a-f]{8}$/.test(crc) || somaDN1(partes.join('|')) !== crc) return null;
+  if (!partes[0] || !ID_RE.test(partes[0])) return null; // serviço
+  const des = (t) => String(t || '').replace(/%7C/gi, '|').replace(/%25/g, '%');
+  return { svc: partes[0], nome: des(partes[9]).slice(0, 60) };
+}
+
+async function receberPedidoSite(env, req) {
+  let body;
+  try { body = await req.json(); } catch (e) { return fail(400, 'BAD_JSON', 'Corpo não é JSON válido.'); }
+  const code = String((body && body.codigo) || '').trim();
+  const d = lerDN1(code);
+  if (!d) return fail(400, 'BAD_CODE', 'Código do pedido inválido.');
+
+  const agora = new Date();
+  const ip = req.headers.get('cf-connecting-ip') || 'local';
+  const bucket = (await sha256Hex('dn-rate|' + ip)).slice(0, 24) + '|' + agora.toISOString().slice(0, 13);
+  const r = await env.DB.prepare(
+    'INSERT INTO site_rate (bucket, n) VALUES (?1, 1) ON CONFLICT (bucket) DO UPDATE SET n = n + 1 RETURNING n'
+  ).bind(bucket).first();
+  if (r && r.n > LIMITE_POR_HORA) return fail(429, 'RATE_LIMIT', 'Muitos envios. Tente mais tarde ou chame no WhatsApp.');
+  const hoje = agora.toISOString().slice(0, 10);
+  const dia = await env.DB.prepare('SELECT COUNT(*) AS n FROM site_orders WHERE created_at >= ?1').bind(hoje).first();
+  if (dia && dia.n >= LIMITE_POR_DIA) return fail(429, 'RATE_LIMIT', 'Limite diário atingido. Chame no WhatsApp.');
+
+  const id = 'ps_' + [...crypto.getRandomValues(new Uint8Array(8))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const ins = await env.DB.prepare(
+    'INSERT INTO site_orders (id, code, name, created_at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (code) DO NOTHING'
+  ).bind(id, code, d.nome || 'Cliente do orçamentador', agora.toISOString()).run();
+  // limpeza barata: contadores de mais de 2 dias
+  if (Math.random() < 0.05) {
+    await env.DB.prepare('DELETE FROM site_rate WHERE substr(bucket, 26, 10) < ?1')
+      .bind(new Date(agora - 2 * 86400e3).toISOString().slice(0, 10)).run();
+  }
+  return json(201, { ok: true, novo: (ins.meta.changes || 0) > 0 });
+}
+
+async function listarPedidosSite(env) {
+  const r = await env.DB.prepare(
+    "SELECT id, code, name, created_at FROM site_orders WHERE status = 'novo' ORDER BY created_at DESC LIMIT 100"
+  ).all();
+  return r.results.map((x) => ({ id: x.id, codigo: x.code, nome: x.name, criadoEm: x.created_at }));
+}
+
+async function marcarPedidoSite(env, me, id, req) {
+  let body;
+  try { body = await req.json(); } catch (e) { return fail(400, 'BAD_JSON', 'Corpo não é JSON válido.'); }
+  const status = body && body.status;
+  if (status !== 'importado' && status !== 'descartado') return fail(400, 'BAD_STATUS', 'Situação inválida.');
+  const quoteId = body.quoteId == null ? null : String(body.quoteId);
+  if (quoteId !== null && !ID_RE.test(quoteId)) return fail(400, 'BAD_ID', 'Orçamento inválido.');
+  const r = await env.DB.prepare(
+    "UPDATE site_orders SET status = ?1, quote_id = ?2, handled_by = ?3, handled_at = ?4 WHERE id = ?5 AND status = 'novo'"
+  ).bind(status, quoteId, me.userId, new Date().toISOString(), id).run();
+  if (!(r.meta.changes > 0)) return fail(409, 'ALREADY_HANDLED', 'Esse pedido já foi tratado.');
+  return json(200, { ok: true });
+}
+
 /* ---------------- roteamento ---------------- */
 async function handleApi(req, env, url) {
   const parts = url.pathname.split('/').filter(Boolean).slice(1); // sem "api"
@@ -247,6 +330,9 @@ async function handleApi(req, env, url) {
     return json(200, { ok: true }, { 'set-cookie': sessionCookie('', 0) });
   }
 
+  // Único ponto público de gravação: o cliente do orçamentador manda o pedido.
+  if (parts[0] === 'pedidos-site' && parts.length === 1 && method === 'POST') return receberPedidoSite(env, req);
+
   const me = await resolveSession(env, req);
   if (!me) return fail(401, 'NO_SESSION', 'Entre pelo seu link de acesso.');
 
@@ -266,6 +352,12 @@ async function handleApi(req, env, url) {
     if (method === 'GET') { const d = await getDoc(env, col, id); return json(200, { exists: d !== null, data: d }); }
     if (method === 'PUT') return putDoc(env, me, col, id, req);
     if (method === 'DELETE') return deleteDoc(env, me, col, id);
+  }
+
+  if (parts[0] === 'pedidos-site') {
+    if (!Rbac.can(me.role, 'quote.create')) return fail(403, 'PERMISSION_DENIED', 'Sua função não monta orçamentos.');
+    if (parts.length === 1 && method === 'GET') return json(200, await listarPedidosSite(env));
+    if (parts.length === 3 && parts[2] === 'status' && method === 'POST') return marcarPedidoSite(env, me, parts[1], req);
   }
 
   if (parts[0] === 'people') {

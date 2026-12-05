@@ -14,9 +14,10 @@ cpSync('dist', OUT, { recursive: true });
 const html = readFileSync('dist/index.html', 'utf8');
 const anchor = '<meta charset="utf-8">';
 if (!html.includes(anchor)) throw new Error('build-cf: não achei <meta charset> em dist/index.html');
-const tag = '<script src="/plataforma-cf.js"></script>';
+const tag = '<script src="/plataforma-cf.js"></script>\n<script src="/pedidos-site.js" defer></script>';
 writeFileSync(`${OUT}/index.html`, html.replace(anchor, `${anchor}\n${tag}`));
 cpSync('src/platform/cf-adapter.js', `${OUT}/plataforma-cf.js`);
+cpSync('src/platform/cf-pedidos-site.js', `${OUT}/pedidos-site.js`);
 
 // Cabeçalhos de segurança dos arquivos estáticos (Workers Static Assets).
 writeFileSync(`${OUT}/_headers`, [
@@ -30,6 +31,8 @@ writeFileSync(`${OUT}/_headers`, [
   '/',
   '  Cache-Control: no-cache',
   '/plataforma-cf.js',
+  '  Cache-Control: no-cache',
+  '/pedidos-site.js',
   '  Cache-Control: no-cache',
   '/precos-publicos.json',
   '  Cache-Control: no-cache',
