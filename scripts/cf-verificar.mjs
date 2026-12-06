@@ -82,7 +82,15 @@ try {
     exigir(d.status === 200, 'descartar deu ' + d.status);
   });
 
-  await checar('gestor: entra pelo link, cookie HttpOnly+Secure, tela de Equipe com acessos', async () => {
+  await checar('arquivo de preços do cliente: formato certo, sem custo, margem ou imposto', async () => {
+    const r = await fetch(url + '/precos-publicos.json');
+    exigir(r.status === 200, 'HTTP ' + r.status);
+    const t = await r.json();
+    exigir(t.format === 'dn-precos-publicos' && t.services.length > 0, 'formato ou serviços');
+    exigir(!/costCents|margin|taxes/i.test(JSON.stringify(t)), 'campo interno no arquivo público');
+  });
+
+  await checar('gestor: entra pelo link, cookie protegido, link do cliente no Painel, tela de Equipe', async () => {
     const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     const erros = [];
@@ -93,6 +101,9 @@ try {
     exigir(await page.evaluate(() => Store.state.role) === 'owner', 'não abriu como proprietário');
     const c = (await ctx.cookies()).find((x) => x.name === 'dn_s');
     exigir(c && c.httpOnly && c.secure && c.sameSite === 'Strict', 'cookie sem as proteções');
+    await page.locator('[data-link-cliente-url]').waitFor({ timeout: 20000 });
+    const link = await page.locator('[data-link-cliente-url]').innerText();
+    exigir(link === url + '/#orcamento', 'link do cliente no Painel aponta para ' + link);
     await page.evaluate(() => { location.hash = '#/settings/team'; });
     await page.locator('[data-cfe-pessoa]').first().waitFor({ timeout: 20000 });
     exigir(!erros.length, erros.join('; '));

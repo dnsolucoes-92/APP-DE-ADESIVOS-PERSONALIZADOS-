@@ -20,12 +20,15 @@
  *   POST   /api/pedidos-site          (PÚBLICO) { codigo } pedido do orçamentador do cliente
  *   GET    /api/pedidos-site          (quem monta orçamento) pedidos novos
  *   POST   /api/pedidos-site/:id/status { status: importado|descartado, quoteId }
+ *   POST   /api/publicar-precos       (quem cria versão de tabela) monta e publica a tabela do cliente
+ *   GET    /precos-publicos.json      (PÚBLICO) a tabela publicada; sem publicação, o arquivo estático
  * Todo o resto é servido dos arquivos estáticos (o app).
  * Rotina diária (cron): apaga pedidos do site já tratados há mais de
  * DIAS_RETENCAO_PEDIDOS dias e contadores de limite antigos.
  * ===================================================================== */
 import Rbac from '../../src/core/rbac.js';
 import Seed from '../../src/core/seed.js';
+import Publico from '../../src/core/publico.js';
 
 export const COLLECTIONS = ['org', 'products', 'rules', 'customers', 'quotes', 'orders', 'payments', 'memberships', 'counters', 'audit'];
 
@@ -448,6 +451,11 @@ async function handleApi(req, env, url) {
     if (parts.length === 3 && parts[2] === 'status' && method === 'POST') return marcarPedidoSite(env, me, parts[1], req);
   }
 
+  if (parts[0] === 'publicar-precos' && parts.length === 1 && method === 'POST') {
+    if (!Rbac.can(me.role, 'price_rule.manage')) return fail(403, 'PERMISSION_DENIED', 'Sua função não publica preços.');
+    return publicarPrecos(env, me);
+  }
+
   if (parts[0] === 'people') {
     if (!Rbac.can(me.role, 'member.manage')) return fail(403, 'PERMISSION_DENIED', 'Só o proprietário gerencia acessos.');
     if (parts.length === 1 && method === 'GET') return json(200, await listPeople(env));
@@ -457,6 +465,49 @@ async function handleApi(req, env, url) {
   }
 
   return fail(404, 'NOT_FOUND', 'Rota inexistente.');
+}
+
+/* ---------------- tabela do cliente (precos-publicos.json) ---------------- */
+
+/* Mesma escolha do app (Store.activeRule): a ativa de maior versão; sem
+ * nenhuma ativa, a de maior versão. */
+export function regraAtiva(rules) {
+  let lista = rules.filter((r) => r.status === 'active');
+  if (!lista.length) lista = rules.slice();
+  lista.sort((a, b) => (b.version || 0) - (a.version || 0));
+  return lista[0] || null;
+}
+
+/* O navegador não manda a tabela: o servidor monta com os dados do banco,
+ * pela mesma função do app. Assim ninguém publica custo nem preço inventado. */
+async function publicarPrecos(env, me) {
+  const regra = regraAtiva((await listCol(env, 'rules')).map((x) => x.data));
+  if (!regra) return fail(409, 'NO_RULE', 'Sem tabela de preços ativa. Sem ela não há o que publicar.');
+  const servicos = (await listCol(env, 'products')).map((x) => x.data);
+  const org = await getDoc(env, 'org', 'profile');
+  const v = Publico.construir(regra, servicos, org);
+  if (!v || !v.tabela.services.length) return fail(409, 'NOTHING_TO_PUBLISH', 'Nenhum serviço com preço para o cliente pedir. Confira os preços antes de publicar.');
+  const now = new Date().toISOString();
+  const tabela = Object.assign({}, v.tabela, { publishedAt: now });
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO public_prices (id, data, fingerprint, published_at, published_by) VALUES (?1, ?2, ?3, ?4, ?5) ' +
+      'ON CONFLICT (id) DO UPDATE SET data = excluded.data, fingerprint = excluded.fingerprint, published_at = excluded.published_at, published_by = excluded.published_by')
+      .bind('atual', JSON.stringify(tabela), tabela.fingerprint, now, me.userId),
+    auditStmt(env, me, 'public_prices.publish', 'precos-publicos',
+      `Preços publicados para o cliente: ${tabela.services.length} serviço(s), tabela v${regra.version || '?'} (impressão ${tabela.fingerprint})`)
+  ]);
+  return json(200, { ok: true, servicos: tabela.services.length, fingerprint: tabela.fingerprint, escondidos: v.escondidos, foraDoAr: v.foraDoAr });
+}
+
+async function servirPrecos(env, req) {
+  const r = await env.DB.prepare("SELECT data FROM public_prices WHERE id = 'atual'").first();
+  if (!r) return env.ASSETS.fetch(req); // nunca publicado aqui: vale o arquivo que veio com o app
+  return new Response(r.data, {
+    headers: {
+      'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-cache',
+      'x-content-type-options': 'nosniff', 'referrer-policy': 'no-referrer'
+    }
+  });
 }
 
 /* ---------------- rotina diária ---------------- */
@@ -490,6 +541,10 @@ export default {
         console.error('api_error', req.method, url.pathname, e && e.stack || e);
         return fail(500, 'INTERNAL', 'Erro interno. Tente de novo.');
       }
+    }
+    if (url.pathname === '/precos-publicos.json' && req.method === 'GET') {
+      try { return await servirPrecos(env, req); }
+      catch (e) { console.error('precos_error', e && e.stack || e); return env.ASSETS.fetch(req); }
     }
     return env.ASSETS.fetch(req);
   }

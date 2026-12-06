@@ -161,6 +161,7 @@
     pessoas: function () { peopleCache = null; return people(); },
     criarAcesso: function (name, role) { peopleCache = null; return api('POST', 'people', { name: name, role: role }); },
     revogarAcesso: function (userId) { peopleCache = null; return api('POST', 'people/' + encodeURIComponent(userId) + '/revoke'); },
+    publicarPrecos: function () { return api('POST', 'publicar-precos'); },
     novoLink: function (userId) { peopleCache = null; return api('POST', 'people/' + encodeURIComponent(userId) + '/novo-link'); }
   };
 })();

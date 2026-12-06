@@ -127,9 +127,13 @@
     var p = Pricing.price({ service: s, rule: REGRA, config: cfg, quantity: qtd });
     if (!p || p.errors.length || p.priceTotalCents === null) return p;
 
+    /* Mesmo modo de cobrança do gestor (Auditoria I-04): "não cobrar" não
+     * soma nem mostra; "embutir" soma no total sem linha própria (o valor
+     * aparece dentro do serviço); "à parte" soma e mostra a linha. */
     var z = zona();
+    var modo = (TAB.travel && TAB.travel.defaultMode) || 'separate';
     var desloc = 0, deslocCombinar = false;
-    if (z) {
+    if (z && modo !== 'none') {
       if (z.definido) desloc = z.valueCents; else deslocCombinar = true;
     }
     /* A visita abatida volta no fechamento: somá-la ao total faria o
@@ -141,6 +145,9 @@
 
     p.deslocamentoCents = desloc;
     p.deslocamentoCombinar = deslocCombinar;
+    p.deslocamentoVisivel = modo === 'separate';
+    /* valor do serviço como o cliente lê: com o deslocamento embutido */
+    p.servicoExibidoCents = p.priceTotalCents + (modo === 'embedded' ? desloc : 0);
     p.visitaCents = visita;
     p.visitaAbatida = visitaAbatida;
     p.totalGeralCents = p.priceTotalCents + desloc + (visitaAbatida ? 0 : visita);
@@ -486,8 +493,8 @@
       <div class="cli-conta">
         <div class="cli-linha">
           <div><span>${s.name}</span><small>${detalheItem(s, p)}</small></div>
-          <b>${D.formatBRL(p.priceTotalCents)}</b></div>
-        ${z && p.deslocamentoCents > 0 ? h`<div class="cli-linha">
+          <b>${D.formatBRL(p.servicoExibidoCents)}</b></div>
+        ${z && p.deslocamentoCents > 0 && p.deslocamentoVisivel ? h`<div class="cli-linha">
           <div><span>Deslocamento</span><small>${z.name}</small></div>
           <b>${D.formatBRL(p.deslocamentoCents)}</b></div>` : ''}
         ${p.deslocamentoCombinar ? h`<div class="cli-linha">
@@ -527,7 +534,9 @@
   function p6() {
     var p = calcular();
     var total = p && p.totalGeralCents != null ? p.totalGeralCents : 0;
-    var sinal = total ? D.pct(total, TAB.policy.depositBps) : 0;
+    /* Arredonda para CIMA, como a trava de produção (workflow.js): pagando
+     * exatamente o sinal mostrado, a produção libera (Auditoria M-01). */
+    var sinal = total ? D.ceilDiv(total * TAB.policy.depositBps, 10000) : 0;
     /* o valor vai dentro do endereço: o cliente não digita nada */
     var linkSinal = Publico.linkPagamento(TAB.infiniteTag, sinal);
     var linkTotal = Publico.linkPagamento(TAB.infiniteTag, total);

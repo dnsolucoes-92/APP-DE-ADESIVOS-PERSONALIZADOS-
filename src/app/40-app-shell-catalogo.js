@@ -228,6 +228,7 @@ var App = (function () {
     }
 
     return h`
+      ${Ops.cardLinkCliente ? Ops.cardLinkCliente() : ''}
       ${seeMoney ? h`
       <section class="sec">
         <div class="sec-h"><div><h1>Resultado</h1>

@@ -17,6 +17,43 @@
    * campo abaixo é editável justamente por isso */
   var LINK_PADRAO = 'https://claude.ai/artifact/JFUTxxrm8cbuxAyCddQoPR#orcamento';
 
+  /* Na versão própria (Cloudflare) o orçamentador mora no mesmo endereço
+   * do app: o link salvo do artifact antigo não vale lá. */
+  function linkCliente() {
+    var st = (S.state.org && S.state.org.settings) || {};
+    if (window.dnPlataforma) {
+      if (st.publicLink && !/claude\.ai\/artifact\//.test(st.publicLink)) return st.publicLink;
+      return location.origin + '/#orcamento';
+    }
+    return st.publicLink || LINK_PADRAO;
+  }
+  /* versão própria publica os preços pelo botão; no artifact, pelo Claude */
+  function publicaSozinho() { return !!(window.dnPlataforma && window.dnPlataforma.publicarPrecos); }
+
+  function textoConvite(link) {
+    var nome = (S.state.org && S.state.org.name) || 'DN Adesivos';
+    return 'Olá! Monte o orçamento do seu adesivo pelo celular, com o valor na hora: ' + link + ' (' + nome + ')';
+  }
+
+  /* Cartão do Painel: o link que vai para o cliente, à vista de quem vende. */
+  O.cardLinkCliente = function () {
+    if (!S.can('quote.create')) return '';
+    var link = linkCliente();
+    return h`<section class="sec" data-link-cliente>
+      <div class="card card-p">
+        <div class="item-h"><div style="min-width:0">
+          <div class="item-t">Link para seus clientes</div>
+          <div class="item-m">o cliente monta o orçamento no celular e o pedido chega para você</div>
+          <div class="mono t-xs" style="margin-top:6px;word-break:break-all" data-link-cliente-url>${link}</div>
+        </div></div>
+        <div class="row" style="margin-top:10px;gap:8px">
+          <button class="btn btn-s btn-p" type="button" data-act="pb-copiar" data-link="${link}">${icon('copy', 14)}Copiar link</button>
+          <a class="btn btn-s" target="_blank" rel="noopener" href="${'https://wa.me/?text=' + encodeURIComponent(textoConvite(link))}" data-link-cliente-whats>Enviar pelo WhatsApp</a>
+          <a class="btn btn-s btn-ghost" target="_blank" rel="noopener" href="${link}">Ver como o cliente</a>
+        </div>
+      </div></section>`;
+  };
+
   var publicado = null;   // precos-publicos.json como está no ar
   var buscando = false;
 
@@ -45,7 +82,8 @@
     var st = (S.state.org && S.state.org.settings) || {};
     var noAr = publicado && !publicado.erro ? publicado : null;
     var igual = !!(noAr && vt && noAr.fingerprint === vt.fingerprint);
-    var link = st.publicLink || LINK_PADRAO;
+    var link = linkCliente();
+    var pedir = publicaSozinho() ? 'Use o botão "Publicar preços agora" abaixo.' : 'Me peça para republicar o arquivo de preços.';
 
     return h`${O.backTo('Configuração')}
       <div class="sec-h"><div><h1>Orçamentador do cliente</h1>
@@ -63,11 +101,14 @@
             Publicado em ${UI.dateTimeBR(noAr.publishedAt)}.`, 'Em dia') : ''}
           ${noAr && !igual && vt ? UI.note('bad', h`A sua tabela mudou depois da última publicação
             (${UI.dateTimeBR(noAr.publishedAt)}). <b>O cliente está vendo preço velho.</b>
-            Me peça para republicar o arquivo de preços.`, 'Desatualizado') : ''}
+            ${pedir}`, 'Desatualizado') : ''}
           ${noAr ? h`<table class="brk" style="margin-top:12px">
             <tr><td>Publicado<span class="d">impressão digital ${noAr.fingerprint}</span></td><td>${noAr.services ? noAr.services.length : 0} serviço(s)</td></tr>
             <tr><td>Sua tabela agora<span class="d">impressão digital ${vt ? vt.fingerprint : '—'}</span></td><td>${vt ? vt.services.length : 0} serviço(s)</td></tr>
           </table>` : ''}
+          ${publicaSozinho() && vt && S.can('price_rule.manage') ? h`<button class="btn ${igual ? '' : 'btn-p'}" style="margin-top:12px"
+            data-act="pb-publicar">${igual ? 'Publicar de novo' : 'Publicar preços agora'}</button>
+            <div class="hint">O servidor monta a tabela do cliente a partir da sua tabela ativa, sem custo nem margem.</div>` : ''}
         </div>
       </section>
 
@@ -99,8 +140,10 @@
             <label for="pb-link">Link que você manda para o cliente</label>
             <input id="pb-link" type="url" value="${link}" data-pb="link"
               placeholder="https://claude.ai/artifact/...">
-            <div class="hint">Cole aqui o endereço desta ferramenta. Para o cliente abrir direto no
-              orçamentador, acrescente <b>#orcamento</b> no fim.</div>
+            <div class="hint">${publicaSozinho()
+              ? h`Este é o endereço do orçamentador nesta versão. Só troque se usar um domínio próprio.`
+              : h`Cole aqui o endereço desta ferramenta. Para o cliente abrir direto no
+              orçamentador, acrescente <b>#orcamento</b> no fim.`}</div>
           </div>
           ${link ? h`<button class="btn" data-act="pb-copiar" data-link="${link}">${icon('copy', 15)}Copiar link do cliente</button>` : ''}
 
@@ -118,7 +161,7 @@
               <a href="${Publico.linkPagamento(st.infiniteTag, 100)}" target="_blank" rel="noopener">este link de R$ 1,00</a>
               e veja se o valor aparece certo.`, 'Confira uma vez')}</div>` : ''}
           ${st.infiniteTag && noAr && Publico.limparTag(noAr.infiniteTag) !== Publico.limparTag(st.infiniteTag) ? UI.note('warn',
-            'A InfiniteTag salva ainda não está publicada. Me peça para republicar.') : ''}
+            'A InfiniteTag salva ainda não está publicada. ' + pedir) : ''}
         </div>
       </section>
 
@@ -246,6 +289,21 @@
     } else UI.toast('Este navegador não deixa copiar daqui.', 'bad');
   });
 
+  App.on('pb-publicar', async function (el) {
+    try { S.assertCan('price_rule.manage'); } catch (e) { return UI.toast(e.message, 'bad'); }
+    el.disabled = true;
+    el.innerHTML = UI.render(h`<span class="spin w"></span>Publicando`);
+    try {
+      var r = await window.dnPlataforma.publicarPrecos();
+      UI.toast('Preços publicados: ' + r.servicos + ' serviço(s) no orçamentador do cliente.', 'ok', 6000);
+      publicado = null;
+      buscarPublicado();
+    } catch (e) {
+      UI.toast('Não consegui publicar: ' + ((e && e.message) || e), 'bad', 8000);
+      el.disabled = false; el.textContent = 'Publicar preços agora';
+    }
+  });
+
   App.on('pb-importar', async function (el) {
     try { S.assertCan('quote.create'); } catch (e) { return UI.toast(e.message, 'bad'); }
     var campo = document.querySelector('[data-pb-cod]');
@@ -274,7 +332,13 @@
 
     var nome = (dados.nome || '').trim() || 'Cliente do orçamentador';
     var fone = (dados.fone || '').trim();
-    var diferente = Number.isInteger(dados.total) && Number.isInteger(preco.priceTotalCents);
+    /* O cliente viu o TOTAL (serviço + deslocamento conforme o modo +
+     * visita não abatida). Compara com a mesma conta feita hoje, para só
+     * acusar diferença quando ela existe (Auditoria M-02). */
+    var travelHoje = Pricing.priceTravel(regra, dados.zona || null, (regra.travel && regra.travel.defaultMode) || 'separate');
+    var visitaHoje = servico.requiresVisit && !(regra.visit && regra.visit.deductible) ? ((regra.visit && regra.visit.valueCents) || 0) : 0;
+    var totalHoje = Number.isInteger(preco.priceTotalCents) ? preco.priceTotalCents + travelHoje.chargedCents + visitaHoje : null;
+    var diferente = Number.isInteger(dados.total) && totalHoje !== null && dados.total !== totalHoje;
 
     var ok = await UI.confirm({
       title: 'Montar orçamento para ' + nome + '?',
@@ -282,10 +346,11 @@
         + (cfg.widthMm ? ' · ' + C.cmText(cfg.widthMm) + ' x ' + C.cmText(cfg.heightMm) : '')
         + (qtd > 1 ? ' · ' + qtd + ' peças' : ''),
       detail: diferente
-        ? 'O cliente viu ' + D.formatBRL(dados.total) + ' no orçamentador. Com a sua tabela de hoje o item sai por '
-          + D.formatBRL(preco.priceTotalCents) + ' (sem deslocamento e visita, que entram no orçamento). '
-          + 'Confira antes de mandar para ele.'
-        : 'O valor será calculado pela sua tabela de hoje.',
+        ? 'O cliente viu ' + D.formatBRL(dados.total) + ' no orçamentador. Com a sua tabela de hoje, a mesma conta dá '
+          + D.formatBRL(totalHoje) + '. Confira antes de mandar para ele.'
+        : Number.isInteger(dados.total)
+          ? 'O valor que o cliente viu (' + D.formatBRL(dados.total) + ') confere com a sua tabela de hoje.'
+          : 'O valor será calculado pela sua tabela de hoje.',
       confirmLabel: 'Montar'
     });
     if (!ok) return;

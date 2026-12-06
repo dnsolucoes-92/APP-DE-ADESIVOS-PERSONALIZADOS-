@@ -27,6 +27,11 @@ Proteção da cota gratuita: no máximo 10 envios por origem por hora e 300 por 
 
 **Dados pessoais:** nome e telefone do cliente ficam guardados no banco (tabela `site_orders`). Uma **rotina diária** (Cron Trigger, 03:17 de Brasília) apaga os pedidos já tratados (montados ou descartados) há mais de 90 dias. Pedido ainda novo nunca é apagado.
 
+## Link do cliente e publicação de preços
+
+- **Painel → "Link para seus clientes":** copiar, enviar pelo WhatsApp e "Ver como o cliente". Nesta versão o link é sempre o deste endereço com `#orcamento` (um link antigo do artifact, vindo do backup, é ignorado). `#orcamento` abre o orçamentador até para quem está logado.
+- **Configuração → Orçamentador do cliente → "Publicar preços agora"** (quem cria versão de tabela: o proprietário). O **servidor** monta a tabela do cliente a partir da tabela ativa no banco, com a mesma função do app (`src/core/publico.js`), sem custo, margem nem imposto, e grava na auditoria. `GET /precos-publicos.json` passa a servir essa tabela; enquanto nada for publicado, vale o arquivo que veio com o app.
+
 ## Acessos da equipe (tela)
 
 Em **Configuração → Equipe**, só para o proprietário (`src/platform/cf-equipe.js`):
@@ -68,7 +73,8 @@ Em **Configuração → Equipe**, só para o proprietário (`src/platform/cf-equ
 
 ## Pendências
 
-- Ensaio de migração com o backup real (proprietário; passos acima).
+- Publicar a produção (passos acima), com autorização do proprietário.
+- Migração real com o backup do artifact (proprietário).
 - Limite de tentativas em `/api/login`: o endereço `workers.dev` não tem zona própria, então a regra de limite do painel não se aplica. Força bruta é inviável (código de 256 bits); o risco que sobra é gastar a cota gratuita.
 - Botão "Pedidos do site" pode cobrir um link no canto inferior direito da tela do computador.
 
@@ -112,9 +118,16 @@ Testado automaticamente (`npm run test:cf`, teste "migração"); falta o ensaio 
 
 Os dados restaurados em homologação são dados reais de clientes: depois do ensaio, decidir se ficam (homologação vira produção) ou se o banco é recriado.
 
-### Produção
+### Produção (preparada, NÃO publicada)
 
-Só com aprovação do proprietário: banco próprio (ou promoção da homologação), migração real, novo endereço e aviso no artifact antigo.
+- Banco `dn-adesivos` criado em 2026-12-06 com as migrações 0001 a 0004 aplicadas. **Vazio.**
+- Configuração em `backend/wrangler.toml`, `[env.producao]` (Worker `dn-adesivos`, endereço `https://dn-adesivos.dn-grafica.workers.dev`).
+- A publicação do Worker foi **bloqueada pela trava de segurança da sessão** e aguarda autorização explícita do proprietário. Passos restantes:
+  1. `npm run build:cf && cd backend && npx wrangler deploy --env producao`
+  2. `node scripts/cf-acesso-proprietario.mjs --remote --env producao --url https://dn-adesivos.dn-grafica.workers.dev --saida acesso-proprietario-producao.txt`
+  3. Migração real: o proprietário baixa o backup do artifact e restaura em produção (Configuração → App).
+  4. Publicar preços (Configuração → Orçamentador do cliente) e `node scripts/cf-verificar.mjs --url https://dn-adesivos.dn-grafica.workers.dev --acesso acesso-proprietario-producao.txt`.
+  5. Criar os acessos da equipe e trocar o link enviado aos clientes.
 
 ## Backup e recuperação
 

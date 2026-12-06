@@ -1,5 +1,15 @@
 # Histórico de mudanças
 
+## 2026-12-06: link do cliente à vista, preços publicados pelo gestor, correções I-04, M-01, M-02
+- **Painel:** cartão "Link para seus clientes" (copiar, WhatsApp, ver como o cliente). Na versão Cloudflare o link é o do próprio endereço, não o do artifact.
+- **Versão Cloudflare:** botão "Publicar preços agora"; o servidor monta a tabela do cliente sem custo (migração `0004`).
+- **I-04:** o orçamentador do cliente respeita o modo de deslocamento (não cobrar / embutir / à parte), igual ao gestor.
+- **M-01:** sinal do orçamentador arredonda para cima, igual à trava de produção.
+- **M-02:** a importação só acusa diferença de valor quando ela existe, comparando o total com o total.
+- Testes: 20 no navegador (5 novos), 19 na versão Cloudflare (2 novos). Homologação atualizada e conferida (8 de 8).
+- **Artifact NÃO republicado** e **produção NÃO publicada**: as duas ações foram bloqueadas pela trava de segurança da sessão e aguardam autorização explícita. Até o artifact ser republicado, `npm run verify` acusa `index.html` diferente (esperado, ADR-007).
+- Banco de produção `dn-adesivos` criado e com as tabelas, vazio.
+
 ## 2026-12-06: versão Cloudflare publicada em homologação
 - https://dn-adesivos-hml.dn-grafica.workers.dev, com banco D1 próprio, migrações 0001 a 0003 e rotina diária agendada.
 - Só catálogo de referência (`scripts/cf-semear-catalogo.mjs`); nenhum dado de cliente.

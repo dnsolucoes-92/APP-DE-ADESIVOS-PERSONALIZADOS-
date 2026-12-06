@@ -227,8 +227,8 @@ function soma(s) {
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = (h + ((h << 1) + (h << 4) + (h << 7) + (h << 8) + (h << 24))) >>> 0; }
   return ('0000000' + h.toString(16)).slice(-8);
 }
-function codigoDN1({ nome, fone }) {
-  const corpo = ['s_mx9b40mnmvmdt', '', '', '', 1, 'diadema', '', 18000, 'b6abef39', nome, fone, ''].join('|');
+function codigoDN1({ nome, fone, total = 18000 }) {
+  const corpo = ['s_mx9b40mnmvmdt', '', '', '', 1, 'diadema', '', total, 'b6abef39', nome, fone, ''].join('|');
   return 'DN1|' + corpo + '|' + soma(corpo);
 }
 function seedImportacao() {
@@ -279,5 +279,109 @@ test('importação: telefone igual identifica o cliente sem perguntar (correçã
   const r = await importar(page, codigoDN1({ nome: 'Maria S.', fone: '11911112222' }), null);
   assert.equal(r.customerId, 'c_maria');
   assert.equal(r.clientes, antes);
+  await ctx.close();
+});
+
+/* --------------------- correções I-04, M-01, M-02 e link do cliente --------------------- */
+
+import { readFileSync } from 'node:fs';
+const TABELA = JSON.parse(readFileSync(new URL('../../public/precos-publicos.json', import.meta.url), 'utf8'));
+
+/* abre o orçamentador com uma tabela publicada alterada */
+async function abrirComTabela(muda) {
+  const t = JSON.parse(JSON.stringify(TABELA));
+  muda(t);
+  const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+  const page = await ctx.newPage();
+  const erros = [];
+  page.on('pageerror', (e) => erros.push(String(e)));
+  await page.route('**/precos-publicos.json', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(t) }));
+  await page.goto(server.url);
+  await page.waitForSelector('[data-cli="servico"]');
+  return { page, ctx, erros };
+}
+async function resumoPerfurado(page) {
+  await page.locator('[data-cli="servico"]', { hasText: 'Adesivo perfurado' }).first().click();
+  await avancarAte(page, /tamanho/);
+  await page.fill('[data-cli-campo="larguraCm"]', '100');
+  await page.fill('[data-cli-campo="alturaCm"]', '50');
+  await avancarAte(page, /Onde e quando/);
+  await page.selectOption('#cli-zona', 'diadema');
+  await page.fill('#cli-data', await page.getAttribute('#cli-data', 'min'));
+  await page.dispatchEvent('#cli-data', 'change');
+  await avancarAte(page, /orçamento/);
+  return page.locator('.cli-conta').innerText();
+}
+
+test('público: deslocamento "não cobrar" não soma nem aparece (correção I-04)', async () => {
+  const { page, ctx, erros } = await abrirComTabela((t) => { t.travel.defaultMode = 'none'; });
+  const conta = await resumoPerfurado(page);
+  assert.doesNotMatch(conta, /Deslocamento/);
+  assert.match(conta, /Total estimado[\s\S]*R\$ 80,00/);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('público: deslocamento "embutir" soma no total sem linha própria (correção I-04)', async () => {
+  const { page, ctx, erros } = await abrirComTabela((t) => { t.travel.defaultMode = 'embedded'; });
+  const conta = await resumoPerfurado(page);
+  assert.doesNotMatch(conta, /Deslocamento/);
+  assert.match(conta, /Adesivo perfurado[\s\S]*R\$ 90,00/, 'o valor do serviço já inclui o deslocamento');
+  assert.match(conta, /Total estimado[\s\S]*R\$ 90,00/);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('público: sinal arredonda para cima, igual à trava de produção (correção M-01)', async () => {
+  const { page, ctx, erros } = await abrirComTabela((t) => {
+    t.infiniteTag = 'teste';
+    t.policy.depositBps = 3006;                       // 19000 x 30,06% = 5711,4 centavos
+    const sv = t.services.find((x) => x.id === 's_mx9b40mnmvmdt');
+    sv.requiresVisit = false;                         // preço fechado: botões de pagamento aparecem
+  });
+  await page.locator('[data-cli="servico"]', { hasText: 'perfurado no vidro' }).first().click();
+  await avancarAte(page, /Onde e quando/, 8);
+  await page.selectOption('#cli-zona', 'diadema');
+  await page.fill('#cli-data', await page.getAttribute('#cli-data', 'min'));
+  await page.dispatchEvent('#cli-data', 'change');
+  await avancarAte(page, /Quase lá/, 8);
+  const sinal = page.locator('a[href*="infinitepay"]', { hasText: 'Pagar sinal' });
+  assert.match(await sinal.innerText(), /R\$ 57,12/);
+  assert.match(await sinal.getAttribute('href'), /\/teste\/57,12$/);
+  assert.match(await page.locator('a[href*="infinitepay"]', { hasText: 'Pagar o total' }).innerText(), /R\$ 190,00/);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+async function textoConfirmacao(codigo) {
+  const { page, ctx } = await abrir({ stub: platformStub({ seed: seedImportacao() }), hash: '#/settings/publico' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  await page.fill('[data-pb-cod]', codigo);
+  await page.click('[data-act="pb-importar"]');
+  const t = await page.locator('.sheet').last().innerText();
+  await ctx.close();
+  return t;
+}
+
+test('importação: só acusa diferença de valor quando ela existe (correção M-02)', async () => {
+  // hoje: serviço 180 + deslocamento Diadema 10 (à parte) + visita 0 = 190
+  const igual = await textoConfirmacao(codigoDN1({ nome: 'Valor Igual', fone: '', total: 19000 }));
+  assert.match(igual, /O valor que o cliente viu \(R\$ 190,00\) confere/);
+  assert.doesNotMatch(igual, /Confira antes/);
+  const dif = await textoConfirmacao(codigoDN1({ nome: 'Valor Diferente', fone: '', total: 18000 }));
+  assert.match(dif, /O cliente viu R\$ 180,00[\s\S]*a mesma conta dá R\$ 190,00/);
+});
+
+test('gestor: o Painel mostra o link para clientes, com copiar e WhatsApp', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedGestor() }), viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const card = page.locator('[data-link-cliente]');
+  await card.waitFor();
+  assert.match(await card.innerText(), /Link para seus clientes/);
+  assert.match(await page.locator('[data-link-cliente-url]').innerText(), /#orcamento$/);
+  const whats = await page.getAttribute('[data-link-cliente-whats]', 'href');
+  assert.match(decodeURIComponent(whats), /^https:\/\/wa\.me\/\?text=.*#orcamento/);
+  assert.ok(await semRolagemHorizontal(page));
+  assert.deepEqual(erros, []);
   await ctx.close();
 });

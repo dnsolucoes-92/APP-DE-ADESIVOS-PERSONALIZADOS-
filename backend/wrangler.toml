@@ -8,7 +8,7 @@ workers_dev = true
 [assets]
 directory = "../dist-cf"
 binding = "ASSETS"
-run_worker_first = ["/api/*"]
+run_worker_first = ["/api/*", "/precos-publicos.json"]
 not_found_handling = "single-page-application"
 
 [[d1_databases]]
@@ -24,4 +24,30 @@ migrations_dir = "migrations"
 crons = ["17 6 * * *"]
 
 [observability]
+enabled = true
+
+# ---------------------------------------------------------------------
+# PRODUÇÃO: endereço que vai para os clientes. Publicar com --env producao.
+# Banco separado da homologação (criado em 2026-12-06, região ENAM).
+# ---------------------------------------------------------------------
+[env.producao]
+name = "dn-adesivos"
+workers_dev = true
+
+[env.producao.assets]
+directory = "../dist-cf"
+binding = "ASSETS"
+run_worker_first = ["/api/*", "/precos-publicos.json"]
+not_found_handling = "single-page-application"
+
+[[env.producao.d1_databases]]
+binding = "DB"
+database_name = "dn-adesivos"
+database_id = "77b15768-afa4-4166-a2fb-2044866b5fef"
+migrations_dir = "migrations"
+
+[env.producao.triggers]
+crons = ["17 6 * * *"]
+
+[env.producao.observability]
 enabled = true

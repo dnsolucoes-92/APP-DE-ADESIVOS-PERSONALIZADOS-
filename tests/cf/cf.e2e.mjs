@@ -540,3 +540,69 @@ test('migração: backup no formato do artifact é restaurado pela tela; número
   assert.deepEqual(erros, []);
   await ctx.close();
 });
+
+/* ------------------------- publicar preços e link do cliente ------------------------- */
+
+test('preços: o proprietário publica pela tela; o servidor monta a tabela sem custo e o orçamentador do cliente passa a usar', async () => {
+  // antes de publicar: vale o arquivo que veio com o app
+  const antes = await (await fetch(w.url + '/precos-publicos.json')).json();
+  assert.equal(antes.format, 'dn-precos-publicos');
+
+  // muda o preço do serviço de preço fechado e publica pela tela
+  const sv = (await api(w.ownerCode, 'GET', 'doc/products/s_mx9b40mnmvmdt')).body.data;
+  sv.priceCents = 23000;
+  sv.costCents = 9999;     // custo NUNCA pode ir para o cliente
+  assert.equal((await api(w.ownerCode, 'PUT', 'doc/products/s_mx9b40mnmvmdt', sv)).status, 200);
+
+  const { ctx, page, erros } = await abrir('#acesso=' + w.ownerCode);
+  await pronto(page);
+  await page.evaluate(() => { location.hash = '#/settings/publico'; });
+  const bt = page.locator('[data-act="pb-publicar"]');
+  await bt.waitFor();
+  assert.match(await page.locator('#main').innerText(), /Publicar preços agora/);
+  await bt.click();
+  await page.locator('#main', { hasText: 'os mesmos preços' }).waitFor({ timeout: 15000 });
+
+  const depois = await (await fetch(w.url + '/precos-publicos.json')).json();
+  assert.ok(depois.publishedAt);
+  assert.equal(depois.services.find((s) => s.id === 's_mx9b40mnmvmdt').priceCents, 23000);
+  assert.doesNotMatch(JSON.stringify(depois), /costCents|9999|margin|tax/i, 'nada de custo, margem ou imposto');
+  const aud = (await api(w.ownerCode, 'GET', 'col/audit')).body.map((a) => a.data).filter((a) => a.action === 'public_prices.publish');
+  assert.ok(aud.length >= 1);
+
+  // o cliente vê o preço novo
+  const pub = await abrir('', { width: 390, height: 844 });
+  await pub.page.waitForSelector('[data-cli="servico"]');
+  assert.match(await pub.page.locator('[data-cli="servico"]', { hasText: 'perfurado no vidro' }).innerText(), /230/);
+  await pub.ctx.close();
+  assert.deepEqual(erros, []);
+  await ctx.close();
+
+  // quem não cria versão de tabela não publica; sem sessão, também não
+  const venda = (await api(w.ownerCode, 'POST', 'people', { name: 'Venda Precos', role: 'sales' })).body;
+  assert.equal((await api(venda.code, 'POST', 'publicar-precos')).status, 403);
+  assert.equal((await fetch(w.url + '/api/publicar-precos', { method: 'POST', headers: { 'x-dn': '1' } })).status, 401);
+});
+
+test('link do cliente: no Painel aponta para este endereço (não para o artifact) e abre o orçamentador mesmo com sessão', async () => {
+  // um link antigo do artifact salvo na empresa (veio no backup) não vale aqui
+  const org = (await api(w.ownerCode, 'GET', 'doc/org/profile')).body.data;
+  org.settings = Object.assign({}, org.settings, { publicLink: 'https://claude.ai/artifact/JFUTxxrm8cbuxAyCddQoPR#orcamento' });
+  await api(w.ownerCode, 'PUT', 'doc/org/profile', org);
+
+  const { ctx, page, erros } = await abrir('#acesso=' + w.ownerCode, { width: 390, height: 844 });
+  await pronto(page);
+  await page.evaluate(() => { location.hash = '#/dash'; });
+  const url = page.locator('[data-link-cliente-url]');
+  await url.waitFor();
+  assert.equal(await url.innerText(), w.url + '/#orcamento');
+  assert.doesNotMatch(decodeURIComponent(await page.getAttribute('[data-link-cliente-whats]', 'href')), /claude\.ai/);
+
+  // o proprietário confere como o cliente vê, na mesma sessão
+  const aba = await ctx.newPage();
+  await aba.goto(w.url + '/#orcamento');
+  await aba.waitForSelector('[data-cli="servico"]');
+  assert.equal(await aba.locator('.cli-h1').innerText(), 'O que você precisa?');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
