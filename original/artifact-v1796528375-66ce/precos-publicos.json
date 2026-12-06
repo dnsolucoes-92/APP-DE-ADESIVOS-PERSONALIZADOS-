@@ -1,0 +1,129 @@
+{
+  "format": "dn-precos-publicos",
+  "version": 1,
+  "ruleId": "rule_v1_mx9azx0s",
+  "ruleVersion": 1,
+  "ruleLabel": "Preço 2027",
+  "org": {
+    "name": "DN Soluções Personalizadas",
+    "whatsapp": "5511939386682",
+    "whatsappShow": "(11) 93938-6682"
+  },
+  "policy": {
+    "depositBps": 5000,
+    "paymentNote": "Pagamento de 50% de sinal ou 100% no fechamento do pedido para entrar em produção. Saldo e frete na retirada ou no envio.",
+    "validityDays": 5,
+    "minLeadDays": 3,
+    "rounding": {
+      "stepCents": 1000,
+      "mode": "up"
+    }
+  },
+  "infiniteTag": "graficadn",
+  "models": {
+    "perfurado": {
+      "id": "perfurado",
+      "name": "Adesivo perfurado",
+      "note": "Vidros",
+      "priceM2Cents": 12000
+    },
+    "recorte": {
+      "id": "recorte",
+      "name": "Adesivo em recorte",
+      "note": "vinil de cor sólida, recortado eletronicamente, personalização diferente",
+      "priceM2Cents": 16000
+    },
+    "vinil": {
+      "id": "vinil",
+      "name": "Adesivo em vinil",
+      "note": "impresso, para superfícies diversas, inclusive parede",
+      "priceM2Cents": 9500
+    }
+  },
+  "services": [
+    {
+      "id": "s_mx9b40mnmvmdt",
+      "name": "Instalação do perfurado no vidro traseiro",
+      "description": "Venda e instalação de adesivos personalizado perfurado",
+      "category": "Veículo",
+      "basis": "fixed",
+      "priceCents": 18000,
+      "minPriceCents": 0,
+      "allowedModels": [],
+      "leadTimeDays": 3,
+      "requiresArtwork": true,
+      "requiresVisit": true
+    },
+    {
+      "id": "s_mx9b96w0u1it2",
+      "name": "Adesivo vinil",
+      "description": "Adesivo personalizado, utilizado em diversas superfícies",
+      "category": "Comunicação visual",
+      "basis": "area",
+      "priceCents": 1500,
+      "minPriceCents": 3500,
+      "allowedModels": [
+        "vinil"
+      ],
+      "leadTimeDays": 3,
+      "requiresArtwork": true,
+      "requiresVisit": true
+    },
+    {
+      "id": "s_mx9bav1pdler5",
+      "name": "Adesivo perfurado",
+      "description": "Adesivo personalizado perfurado para vidros, ideal para sua faixada, sua vitrine e para a divulgação dos seus serviços",
+      "category": "Vidro",
+      "basis": "area",
+      "priceCents": 1500,
+      "minPriceCents": 6500,
+      "allowedModels": [
+        "perfurado"
+      ],
+      "leadTimeDays": 3,
+      "requiresArtwork": true,
+      "requiresVisit": true
+    }
+  ],
+  "travel": {
+    "defaultMode": "separate",
+    "zones": [
+      {
+        "id": "abc",
+        "name": "ABC (S. André, S. Bernardo, S. Caetano)",
+        "valueCents": 1500,
+        "definido": true
+      },
+      {
+        "id": "diadema",
+        "name": "Diadema",
+        "valueCents": 1000,
+        "definido": true
+      },
+      {
+        "id": "fora",
+        "name": "Fora da região",
+        "valueCents": 0,
+        "definido": false
+      },
+      {
+        "id": "jabaquara",
+        "name": "Jabaquara / Conceição",
+        "valueCents": 1500,
+        "definido": true
+      },
+      {
+        "id": "sp_capital",
+        "name": "São Paulo capital (demais)",
+        "valueCents": 3000,
+        "definido": true
+      }
+    ]
+  },
+  "visit": {
+    "valueCents": 3000,
+    "deductible": true
+  },
+  "fingerprint": "b6abef39",
+  "publishedAt": "2026-12-04T23:26:38.995Z"
+}

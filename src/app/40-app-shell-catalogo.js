@@ -582,7 +582,7 @@ var App = (function () {
         <table class="brk">
           <tr><td>Função no app</td><td>${r.label || S.state.role}</td></tr>
           <tr><td>Origem da função</td><td>${S.state.roleSource}</td></tr>
-          <tr><td>Proprietário do artefato</td><td>${me.isOwner ? 'sim' : 'não'}</td></tr>
+          <tr><td>${window.dnPlataforma ? 'Proprietário da ferramenta' : 'Proprietário do artefato'}</td><td>${me.isOwner ? 'sim' : 'não'}</td></tr>
           <tr><td>Pode editar (plataforma)</td><td>${me.canEdit ? 'sim' : 'não'}</td></tr>
           <tr><td>Pode gravar dados</td><td>${me.canWrite === null ? 'não informado' : me.canWrite ? 'sim' : 'não'}</td></tr>
           <tr><td>Persistência</td><td>${S.state.persistent ? 'ativa' : 'INATIVA'}</td></tr>

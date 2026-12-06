@@ -4,6 +4,7 @@
 - **Base auditada:** artifact versão `1796427845-f9e0`, extraído em `src/` com fidelidade byte a byte (`npm run verify`)
 - **Regra desta etapa:** nenhuma funcionalidade foi alterada durante a auditoria.
 - **Atualização de 2026-12-05 (versão publicada `1796507189-09ab`):** I-01, I-02 e I-03 **corrigidos** com autorização do proprietário, cada um com testes que falham na versão antiga e passam na nova. I-07 confirmado pelo proprietário. Os demais itens continuam registrados e aguardando decisão.
+- **Atualização de 2026-12-06 (versão publicada `1796528375-66ce`):** I-04, M-01 e M-02 publicados no artifact, com o cartão "Link para seus clientes" no Painel. Só o `index.html` mudou; os dados do banco do artifact foram conferidos depois da publicação e estão intactos.
 
 Legenda das evidências:
 - **[teste]**: reproduzido por teste automatizado deste repositório
@@ -45,7 +46,7 @@ Ao montar o orçamento a partir do código DN1, o cliente existente é escolhido
 **Evidência:** [código] `70-orcamentador-gestor.js`, handler `pb-importar`.
 **Correção aplicada:** reaproveita o cadastro automaticamente só com telefone igual (10 dígitos ou mais). Com nome igual, pergunta "É a mesma pessoa?", e a opção segura é criar cadastro novo. Três testes.
 
-### I-04 · O orçamentador público ignora o modo de cobrança do deslocamento (divergência latente) · ✅ **CORRIGIDO no código** (2026-12-06; no ar na versão Cloudflare; artifact aguardando publicação)
+### I-04 · O orçamentador público ignora o modo de cobrança do deslocamento (divergência latente) · ✅ **CORRIGIDO no código** (2026-12-06; no ar na versão Cloudflare e no artifact `1796528375-66ce`)
 No gestor, um orçamento novo nasce com o modo padrão da tabela (`50-comercial-orcamentos.js:141`): com "Não cobrar", o deslocamento não entra no total; com "Embutir", entra sem linha. No orçamentador público (`75-cliente.js`, `calcular`), o deslocamento da região **sempre** soma e **sempre** aparece como linha, qualquer que seja o modo.
 **Hoje não há efeito:** a tabela publicada usa `separate`, e nesse modo os dois lados concordam. **Passa a divergir** se o proprietário mudar o padrão para "Não cobrar" (o cliente veria um total maior que o do gestor) ou "Embutir".
 **Evidência:** [código]. Observação: dentro de `Pricing.priceTravel` há uma leitura de `defaultMode` que nunca executa, porque o modo chega com `|| 'separate'`. Isso é só código morto, sem efeito porque a tela já passa o modo. O comportamento está documentado em `pricing.test.mjs`.
@@ -74,8 +75,8 @@ Duas abas criando orçamento ao mesmo tempo podem disputar o mesmo número. Há 
 
 | ID | Melhoria | Esforço |
 |---|---|---|
-| M-01 ✅ corrigido no código (2026-12-06) | O sinal no orçamentador público usa arredondamento meio-para-cima (`D.pct`); a trava de produção exige arredondamento para cima (`Math.ceil`). Com sinal diferente de 50% pode faltar 1 centavo e travar a produção. Unificar a regra. | 30 min |
-| M-02 ✅ corrigido no código (2026-12-06) | A confirmação da importação diz "o cliente viu X… sai por X" mesmo quando os valores são iguais (a variável se chama `diferente`, mas só checa se os dois existem). | 15 min |
+| M-01 ✅ corrigido e publicado (`1796528375-66ce`) | O sinal no orçamentador público usa arredondamento meio-para-cima (`D.pct`); a trava de produção exige arredondamento para cima (`Math.ceil`). Com sinal diferente de 50% pode faltar 1 centavo e travar a produção. Unificar a regra. | 30 min |
+| M-02 ✅ corrigido e publicado (`1796528375-66ce`) | A confirmação da importação diz "o cliente viu X… sai por X" mesmo quando os valores são iguais (a variável se chama `diferente`, mas só checa se os dois existem). | 15 min |
 | M-03 | Todos os serviços publicados exigem visita técnica, então os botões "Pagar sinal / total" do orçamentador **nunca aparecem** (só aparecem em preço fechado sem visita). É consequência da configuração, não bug; vale revisar se é o desejado. | decisão |
 | M-04 | Auditoria em memória limitada a 400 registros por sessão; a tela não pagina o restante. | 1 h |
 | M-05 | CI no GitHub (verificação de fidelidade + testes) a cada envio. | adicionado nesta migração, se a permissão permitir |

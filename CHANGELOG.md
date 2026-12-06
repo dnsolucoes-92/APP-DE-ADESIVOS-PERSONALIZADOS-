@@ -1,10 +1,15 @@
 # Histórico de mudanças
 
+## 2026-12-06: artifact republicado (`1796528375-66ce`, autorizado pelo proprietário)
+- Leva ao artifact o que já estava na produção: cartão "Link para seus clientes" no Painel, I-04, M-01 e M-02.
+- Texto do dono passa a depender da plataforma ("dono da ferramenta" na Cloudflare, "dono do artefato" no artifact).
+- Só o `index.html` mudou. Dados conferidos depois da publicação: serviços, orçamento e auditoria no lugar.
+- Registrado em `original/artifact-v1796528375-66ce/`; `npm run verify` OK.
+
 ## 2026-12-06: PRODUÇÃO publicada (autorizada pelo proprietário)
 - https://dn-adesivos.dn-grafica.workers.dev — link para clientes: `/#orcamento`.
 - Banco `dn-adesivos` separado da homologação; chave do proprietário nova; catálogo de referência; conferência no endereço real 8 de 8.
 - Falta: migração dos dados reais (backup do artifact → restaurar), publicar preços, criar acessos da equipe.
-- Artifact continua sem as correções de hoje (não republicado).
 
 ## 2026-12-06: link do cliente à vista, preços publicados pelo gestor, correções I-04, M-01, M-02
 - **Painel:** cartão "Link para seus clientes" (copiar, WhatsApp, ver como o cliente). Na versão Cloudflare o link é o do próprio endereço, não o do artifact.

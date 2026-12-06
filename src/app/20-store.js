@@ -126,7 +126,7 @@ var Store = (function () {
      * dele o acesso a preços, equipe e backup: ele não teria como desfazer
      * pela tela. E restringir o dono não protege nada, porque o banco
      * deixa o dono gravar tudo de qualquer forma. (Auditoria I-02) */
-    if (me.isOwner) { state.roleSource = 'dono do artefato'; return 'owner'; }
+    if (me.isOwner) { state.roleSource = window.dnPlataforma ? 'dono da ferramenta' : 'dono do artefato'; return 'owner'; }
     var assigned = state.memberships[me.id] && state.memberships[me.id].role;
     if (assigned) { state.roleSource = 'atribuída pelo proprietário'; return capRole(assigned, me); }
     state.roleSource = 'derivada da plataforma';
