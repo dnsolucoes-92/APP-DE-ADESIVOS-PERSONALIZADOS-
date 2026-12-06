@@ -15,12 +15,32 @@
 
   function specLine(it) { return C.specOf(it); }
 
+  /* Deslocamento embutido: o cliente não vê a linha, então o valor entra
+   * nos itens (proporcional ao valor de cada um; a sobra de centavos vai no
+   * último). Assim a soma dos itens bate com o total do documento. */
+  function valoresParaCliente(q) {
+    var itens = q.items || [];
+    var vals = itens.map(function (it) { return C.itemValue(it); });
+    var embutido = (!q.travelVisible && q.travelChargedCents) || 0;
+    var soma = vals.reduce(function (a, b) { return a + b; }, 0);
+    if (!embutido || soma <= 0) return { vals: vals, subtotal: (q.subtotalCents || 0) + embutido };
+    var dist = 0, ult = -1;
+    var out = vals.map(function (v, i) {
+      if (v <= 0) return v;
+      ult = i;
+      var a = Math.floor(embutido * v / soma); dist += a; return v + a;
+    });
+    out[ult] += embutido - dist;
+    return { vals: out, subtotal: soma + embutido };
+  }
+
   function docHtml(q) {
     var org = S.state.org || {};
     var st = org.settings || {};
     var cust = S.customerById(q.customerId);
     var lead = C.maxLead(q);
     var terms = st.paymentTerms || {};
+    var vc = valoresParaCliente(q);
     return h`<div class="doc">
       <div class="doc-hd">
         <div class="doc-marca">
@@ -58,21 +78,23 @@
       <h2>Itens</h2>
       <table class="items">
         <tr><th>Descrição</th><th class="r">Qtd</th><th class="r">Unit. ref.</th><th class="r">Total</th></tr>
-        ${(q.items || []).map(function (it) {
-          var val = C.itemValue(it);
+        ${(q.items || []).map(function (it, i) {
+          var val = vc.vals[i];
           var manual = it.needsManualQuote && !Number.isInteger(it.manualPriceCents);
+          var ajustado = val !== C.itemValue(it);
           return h`<tr>
             <td><b>${it.productName}</b><span class="spec">${specLine(it)}</span>
               ${(it.config && it.config.notes) ? h`<span class="spec">Obs: ${it.config.notes}</span>` : ''}</td>
             <td class="r">${it.quantity}</td>
-            <td class="r">${manual ? '—' : D.formatBRL(it.needsManualQuote ? D.ceilDiv(val, it.quantity) : it.priceUnitCents)}</td>
+            <td class="r">${manual ? '—' : D.formatBRL(it.needsManualQuote || ajustado ? D.ceilDiv(val, it.quantity) : it.priceUnitCents)}</td>
             <td class="r"><b>${manual ? 'a definir' : D.formatBRL(val)}</b></td></tr>`;
         })}
       </table>
 
       <div class="tot"><table>
-        <tr><td>Subtotal</td><td>${D.formatBRL(q.subtotalCents || 0)}</td></tr>
+        <tr><td>Subtotal</td><td>${D.formatBRL(vc.subtotal)}</td></tr>
         ${q.travelVisible && q.travelChargedCents ? h`<tr><td>Deslocamento</td><td>${D.formatBRL(q.travelChargedCents)}</td></tr>` : ''}
+        ${q.visitChargeCents ? h`<tr><td>Visita técnica</td><td>${D.formatBRL(q.visitChargeCents)}</td></tr>` : ''}
         ${q.visitCreditCents ? h`<tr><td>Visita técnica abatida</td><td>−${D.formatBRL(q.visitCreditCents)}</td></tr>` : ''}
         <tr class="g"><td>Total</td><td>${D.formatBRL(q.grandTotalCents || 0)}</td></tr>
       </table></div>
@@ -159,15 +181,17 @@
     L.push('Orçamento ' + q.number);
     if (cust) L.push('Cliente: ' + cust.name);
     L.push('');
-    (q.items || []).forEach(function (it) {
+    var vcw = valoresParaCliente(q);
+    (q.items || []).forEach(function (it, i) {
       var manual = it.needsManualQuote && !Number.isInteger(it.manualPriceCents);
       L.push('• *' + it.productName + '* — ' + it.quantity + ' un');
       var sp = specLine(it);
       if (sp) L.push('  ' + sp);
-      L.push('  ' + (manual ? 'valor a definir' : D.formatBRL(C.itemValue(it))));
+      L.push('  ' + (manual ? 'valor a definir' : D.formatBRL(vcw.vals[i])));
     });
     L.push('');
     if (q.travelVisible && q.travelChargedCents) L.push('Deslocamento: ' + D.formatBRL(q.travelChargedCents));
+    if (q.visitChargeCents) L.push('Visita técnica: ' + D.formatBRL(q.visitChargeCents));
     if (q.visitCreditCents) L.push('Visita técnica abatida: -' + D.formatBRL(q.visitCreditCents));
     L.push('*Total: ' + D.formatBRL(q.grandTotalCents || 0) + '*');
     L.push('');

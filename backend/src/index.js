@@ -337,7 +337,9 @@ export function somaDN1(s) {
 export function lerDN1(code) {
   if (typeof code !== 'string' || code.length > 1000 || /[\r\n]/.test(code)) return null;
   const partes = code.trim().split('|');
-  if (partes.length !== DN1_CAMPOS + 2 || partes[0] !== 'DN1') return null;
+  // 12 campos; 13 quando o cliente pede a visita técnica (último = '1')
+  if ((partes.length !== DN1_CAMPOS + 2 && partes.length !== DN1_CAMPOS + 3) || partes[0] !== 'DN1') return null;
+  if (partes.length === DN1_CAMPOS + 3 && partes[DN1_CAMPOS + 1] !== '1') return null;
   const crc = partes.pop();
   partes.shift();
   if (!/^[0-9a-f]{8}$/.test(crc) || somaDN1(partes.join('|')) !== crc) return null;

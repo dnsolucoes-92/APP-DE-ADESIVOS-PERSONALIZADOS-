@@ -22,6 +22,7 @@
     passo: 1, servicoId: null, modeloId: null,
     larguraCm: '', alturaCm: '', qtd: 1,
     zonaId: null, data: '', nome: '', fone: '', obs: '',
+    visita: false,   // visita técnica opcional, pedida pelo cliente
     enviado: false
   };
 
@@ -140,8 +141,9 @@
      * cliente ver R$ 30 a mais do que o serviço custa de verdade. Ela
      * vira recado, não linha de conta. Visita NÃO abatida é cobrança
      * de verdade e entra no total. */
-    var visita = s.requiresVisit ? TAB.visit.valueCents : 0;
-    var visitaAbatida = s.requiresVisit && TAB.visit.deductible;
+    var comVisita = comVisitaPara(s);
+    var visita = comVisita ? TAB.visit.valueCents : 0;
+    var visitaAbatida = comVisita && TAB.visit.deductible;
 
     p.deslocamentoCents = desloc;
     p.deslocamentoCombinar = deslocCombinar;
@@ -151,10 +153,18 @@
     p.visitaCents = visita;
     p.visitaAbatida = visitaAbatida;
     p.totalGeralCents = p.priceTotalCents + desloc + (visitaAbatida ? 0 : visita);
-    p.estimativa = !!s.requiresVisit || deslocCombinar;
-    p.fechado = !s.requiresVisit && !deslocCombinar && s.basis === 'fixed';
+    p.comVisita = comVisita;
+    p.estimativa = comVisita || deslocCombinar;
+    p.fechado = !comVisita && !deslocCombinar && s.basis === 'fixed';
     return p;
   }
+
+  /* Visita técnica (decisão do proprietário, 2026-12-06): opcional,
+   * combinada com o cliente e cobrada. Só é obrigatória se o serviço
+   * estiver marcado assim no gestor. */
+  function visitaOferecida() { return !!(TAB && TAB.visit && TAB.visit.valueCents > 0); }
+  function comVisitaPara(s) { return !!s && (!!s.requiresVisit || (est.visita && visitaOferecida())); }
+  function modoDesloc() { return (TAB && TAB.travel && TAB.travel.defaultMode) || 'separate'; }
 
   /* ---------------------------------------------------------------- */
   /* código do pedido — o gestor reconstrói o orçamento a partir dele   */
@@ -197,7 +207,11 @@
       fone: D.onlyDigits(est.fone).slice(0, 13),
       obs: escapar(est.obs).slice(0, 120)
     };
-    var corpo = ORDEM.map(function (k) { return campos[k]; }).join(SEP);
+    var valores = ORDEM.map(function (k) { return campos[k]; });
+    /* campo extra só quando o cliente pede a visita: o código sem visita
+     * continua no formato de 12 campos que todo gestor já lê */
+    if (est.visita && visitaOferecida()) valores.push('1');
+    var corpo = valores.join(SEP);
     return 'DN1' + SEP + corpo + SEP + somaVerificacao(corpo);
   }
 
@@ -214,6 +228,7 @@
     if (z) L.push('Região: ' + z.name);
     if (est.data) L.push('Data pretendida: ' + UI.dateBR(est.data));
     if (est.obs) L.push('Observação: ' + est.obs);
+    if (p && p.comVisita) L.push('Visita técnica: sim' + (p.visitaCents ? ' (' + D.formatBRL(p.visitaCents) + (p.visitaAbatida ? ', abatida do serviço' : '') + ')' : ''));
     L.push('');
     if (p && p.totalGeralCents != null) {
       L.push((p.estimativa ? 'Valor estimado: ' : 'Valor: ') + D.formatBRL(p.totalGeralCents));
@@ -438,16 +453,20 @@
   /* passo 4 — local e data */
   function p4() {
     var dias = precoMinimoDias();
+    var embutido = modoDesloc() !== 'separate';
+    var s = servico();
+    var obrig = !!(s && s.requiresVisit);
+    var vOn = obrig || est.visita;
     return h`<h1 class="cli-h1">Onde e quando?</h1>
-      <p class="cli-sub">A região define o deslocamento. A data mais próxima é daqui a ${dias} dias,
-        que é o tempo de produzir o seu adesivo.</p>
+      <p class="cli-sub">${embutido ? 'A região serve para planejar a ida até você.' : 'A região define o deslocamento.'}
+        A data mais próxima é daqui a ${dias} dias, que é o tempo de produzir o seu adesivo.</p>
       <div class="cli-campo">
         <label for="cli-zona">Região da instalação</label>
         <select id="cli-zona" data-cli-campo="zonaId">
           <option value="">Escolha a região</option>
           ${TAB.travel.zones.map(function (z) {
             return h`<option value="${z.id}" ${est.zonaId === z.id ? 'selected' : ''}>
-              ${z.name}${z.definido ? ' — ' + D.formatBRL(z.valueCents) : ' — a combinar'}</option>`;
+              ${z.name}${!z.definido ? ' — a combinar' : embutido ? '' : ' — ' + D.formatBRL(z.valueCents)}</option>`;
           })}
         </select>
       </div>
@@ -455,6 +474,15 @@
         <label for="cli-data">Data pretendida para a instalação</label>
         <input type="date" id="cli-data" min="${dataMinima()}" value="${est.data}" data-cli-campo="data">
       </div>
+      ${visitaOferecida() || obrig ? h`<div class="cli-campo">
+        <button type="button" class="cli-opt ${vOn ? 'sel' : ''}" data-cli="visita" aria-pressed="${vOn ? 'true' : 'false'}"
+          ${obrig ? UI.raw('aria-disabled="true"') : ''}>
+          <div class="cli-opt-t">${vOn ? '✓ ' : ''}Quero uma visita técnica antes</div>
+          <div class="cli-opt-d">${obrig ? 'Este serviço precisa da visita para conferir a medida e a superfície.'
+            : 'Opcional. A gente vai até o local conferir a medida e a superfície e combina o dia com você.'}</div>
+          ${TAB.visit.valueCents > 0 ? h`<div class="cli-opt-p">${D.formatBRL(TAB.visit.valueCents) + (TAB.visit.deductible ? ', abatida do serviço quando você fechar' : ', cobrada à parte')}</div>` : ''}
+        </button>
+      </div>` : ''}
       <div class="cli-campo">
         <label for="cli-obs">Quer contar algo sobre o serviço? (opcional)</label>
         <textarea id="cli-obs" rows="3" data-cli-campo="obs"
@@ -485,8 +513,8 @@
     }
     return h`<h1 class="cli-h1">${p.estimativa ? 'Seu orçamento estimado' : 'Seu orçamento'}</h1>
       ${p.estimativa ? h`<div class="cli-nota">
-        <b>Isto é uma estimativa.</b> ${s.requiresVisit
-          ? 'Este serviço precisa de visita técnica para conferir a medida e a superfície. O valor final sai depois dessa visita.'
+        <b>Isto é uma estimativa.</b> ${p.comVisita
+          ? (s.requiresVisit ? 'Este serviço precisa de visita técnica para conferir a medida e a superfície.' : 'Você pediu a visita técnica para conferir a medida e a superfície.') + ' O valor final sai depois dessa visita.'
           : 'O deslocamento da sua região ainda é a combinar.'}
       </div>` : ''}
 
@@ -579,7 +607,7 @@
 
       ${p && !p.fechado ? h`<div class="cli-nota">
         <b>Pagamento depois da confirmação.</b> Como o valor ainda depende
-        ${servico().requiresVisit ? 'da visita técnica' : 'do deslocamento a combinar'},
+        ${p.comVisita ? 'da visita técnica' : p.deslocamentoCombinar ? 'do deslocamento a combinar' : 'da conferência da medida'},
         a cobrança vem quando o valor estiver fechado. ${TAB.policy.paymentNote}
       </div>` : ''}
 
@@ -609,6 +637,11 @@
       render();
     } else if (acao === 'material') {
       est.modeloId = el.getAttribute('data-id');
+      render();
+    } else if (acao === 'visita') {
+      var sv = servico();
+      if (sv && sv.requiresVisit) return;
+      est.visita = !est.visita;
       render();
     } else if (acao === 'proximo') {
       proximo();

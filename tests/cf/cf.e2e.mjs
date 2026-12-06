@@ -298,6 +298,13 @@ test('pedido do site: a API confere o código, ignora repetido, exige função p
   const r2 = await (await pub({ codigo: bom })).json();
   assert.equal(r1.novo, true);
   assert.equal(r2.novo, false);
+  // cliente que pediu visita técnica: campo extra '1' (13 campos); outro valor no campo extra é recusado
+  const comVisita = (marca) => {
+    const corpo = ['s_mx9b40mnmvmdt', '', '', '', 1, 'diadema', '', 22000, 'b6abef39', 'Com Visita ' + marca, '', '', marca].join('|');
+    return 'DN1|' + corpo + '|' + somaDN1(corpo);
+  };
+  assert.equal((await pub({ codigo: comVisita('1') })).status, 201);
+  assert.equal((await pub({ codigo: comVisita('x') })).status, 400);
   // sem sessão não lista
   assert.equal((await fetch(w.url + '/api/pedidos-site')).status, 401);
   // Produção não monta orçamento: não vê a lista

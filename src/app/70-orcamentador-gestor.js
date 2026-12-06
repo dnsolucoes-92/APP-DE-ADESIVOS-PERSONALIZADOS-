@@ -243,7 +243,8 @@
     var m = texto.match(/^[ \t]*DN1\|.*\|[0-9a-f]{8}[ \t]*$/m);
     if (!m) return null;
     var partes = m[0].trim().split(SEP);
-    if (partes.length !== ORDEM.length + 2) {
+    /* 12 campos; 13 quando o cliente pediu a visita técnica */
+    if (partes.length !== ORDEM.length + 2 && partes.length !== ORDEM.length + 3) {
       throw new Error('O código veio com ' + partes.length + ' campos em vez de ' + (ORDEM.length + 2) + '. Peça para o cliente mandar de novo.');
     }
     var crc = partes.pop();
@@ -259,7 +260,8 @@
       qtd: inteiroOuNulo(v.qtd) || 1,
       zona: v.zona || null, data: v.data || null,
       total: inteiroOuNulo(v.total), tab: v.tab || null,
-      nome: desescapar(v.nome), fone: desescapar(v.fone), obs: desescapar(v.obs)
+      nome: desescapar(v.nome), fone: desescapar(v.fone), obs: desescapar(v.obs),
+      vis: partes[ORDEM.length] === '1'
     };
   }
 
@@ -350,7 +352,8 @@
      * visita não abatida). Compara com a mesma conta feita hoje, para só
      * acusar diferença quando ela existe (Auditoria M-02). */
     var travelHoje = Pricing.priceTravel(regra, dados.zona || null, (regra.travel && regra.travel.defaultMode) || 'separate');
-    var visitaHoje = servico.requiresVisit && !(regra.visit && regra.visit.deductible) ? ((regra.visit && regra.visit.valueCents) || 0) : 0;
+    var comVisita = !!servico.requiresVisit || !!dados.vis;
+    var visitaHoje = comVisita && !(regra.visit && regra.visit.deductible) ? ((regra.visit && regra.visit.valueCents) || 0) : 0;
     var totalHoje = Number.isInteger(preco.priceTotalCents) ? preco.priceTotalCents + travelHoje.chargedCents + visitaHoje : null;
     var diferente = Number.isInteger(dados.total) && totalHoje !== null && dados.total !== totalHoje;
 
@@ -358,7 +361,8 @@
       title: 'Montar orçamento para ' + nome + '?',
       message: servico.name + (cfg.modelId && regra.models[cfg.modelId] ? ' · ' + regra.models[cfg.modelId].name : '')
         + (cfg.widthMm ? ' · ' + C.cmText(cfg.widthMm) + ' x ' + C.cmText(cfg.heightMm) : '')
-        + (qtd > 1 ? ' · ' + qtd + ' peças' : ''),
+        + (qtd > 1 ? ' · ' + qtd + ' peças' : '')
+        + (dados.vis ? ' · com visita técnica' : ''),
       detail: diferente
         ? 'O cliente viu ' + D.formatBRL(dados.total) + ' no orçamentador. Com a sua tabela de hoje, a mesma conta dá '
           + D.formatBRL(totalHoje) + '. Confira antes de mandar para ele.'
@@ -405,10 +409,13 @@
       var q = await C.addItemToQuote(item, true);
       q.customerId = cliente.id;
       if (dados.zona) q.travelZoneId = dados.zona;
+      /* visita cobrada (não abatida) entra no orçamento como cobrança */
+      if (visitaHoje > 0) q.visitChargeCents = visitaHoje;
       var obs = [];
       obs.push('Pedido montado pelo cliente no orçamentador.');
       if (dados.data) obs.push('Data pretendida pelo cliente: ' + UI.dateBR(dados.data) + '.');
       if (dados.obs) obs.push('Observação do cliente: ' + dados.obs);
+      if (dados.vis) obs.push('O cliente pediu visita técnica: combinar o dia.');
       if (diferente && dados.total !== null) obs.push('Valor que o cliente viu na hora: ' + D.formatBRL(dados.total) + '.');
       q.notes = obs.join(' ');
       C.recalcTotals(q);

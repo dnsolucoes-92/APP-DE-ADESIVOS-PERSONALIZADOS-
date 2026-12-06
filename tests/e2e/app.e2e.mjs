@@ -388,3 +388,137 @@ test('gestor: o Painel mostra o link para clientes, com copiar e WhatsApp', asyn
   assert.deepEqual(erros, []);
   await ctx.close();
 });
+
+/* ---------------- decisões do proprietário de 2026-12-06 (I-05 e M-03) ---------------- */
+function tabelaDecidida(t) {
+  t.travel.defaultMode = 'embedded';
+  t.visit.deductible = false;
+  for (const sv of t.services) sv.requiresVisit = false;
+}
+async function ateLocalPerfurado(page) {
+  await page.locator('[data-cli="servico"]', { hasText: 'Adesivo perfurado' }).first().click();
+  await avancarAte(page, /tamanho/);
+  await page.fill('[data-cli-campo="larguraCm"]', '100');
+  await page.fill('[data-cli-campo="alturaCm"]', '50');
+  await avancarAte(page, /Onde e quando/);
+  await page.selectOption('#cli-zona', 'diadema');
+  await page.fill('#cli-data', await page.getAttribute('#cli-data', 'min'));
+  await page.dispatchEvent('#cli-data', 'change');
+}
+async function codigoDoEnvio(page) {
+  await avancarAte(page, /Quase lá/);
+  await page.fill('#cli-nome', 'Ana');
+  await page.dispatchEvent('#cli-nome', 'input');
+  const texto = decodeURIComponent((await page.getAttribute('[data-cli-enviar]', 'href')).split('?text=')[1]);
+  return { texto, codigo: texto.split('\n').find((l) => l.trim().startsWith('DN1|')) };
+}
+
+test('público: visita técnica opcional — sem pedir, não soma; deslocamento embutido sem valor na lista (M-03, I-05)', async () => {
+  const { page, ctx, erros } = await abrirComTabela(tabelaDecidida);
+  await ateLocalPerfurado(page);
+  const opcoes = await page.locator('#cli-zona option').allInnerTexts();
+  assert.ok(opcoes.every((o) => !/R\$/.test(o)), 'com deslocamento embutido a lista de regiões não mostra valor: ' + opcoes.join(' / '));
+  const botao = page.locator('[data-cli="visita"]');
+  assert.match(await botao.innerText(), /Opcional[\s\S]*R\$ 30,00, cobrada à parte/);
+  assert.equal(await botao.getAttribute('aria-pressed'), 'false');
+  await avancarAte(page, /orçamento/);
+  const conta = await page.locator('.cli-conta').innerText();
+  assert.doesNotMatch(conta, /Visita técnica|Deslocamento/);
+  assert.match(conta, /Total[\s\S]*R\$ 90,00/);
+  const { codigo } = await codigoDoEnvio(page);
+  assert.equal(codigo.split('|').length, 14, 'sem visita, o código fica no formato de 12 campos');
+  assert.ok(await semRolagemHorizontal(page));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('público: visita técnica pedida é cobrada à parte, não abatida, e vai no código (M-03)', async () => {
+  const { page, ctx, erros } = await abrirComTabela(tabelaDecidida);
+  await ateLocalPerfurado(page);
+  await page.click('[data-cli="visita"]');
+  assert.equal(await page.getAttribute('[data-cli="visita"]', 'aria-pressed'), 'true');
+  await avancarAte(page, /orçamento/);
+  const conta = await page.locator('.cli-conta').innerText();
+  assert.match(conta, /Visita técnica[\s\S]*R\$ 30,00/);
+  assert.match(conta, /Total estimado[\s\S]*R\$ 120,00/);
+  assert.match(await page.locator('.cli-nota').first().innerText(), /Você pediu a visita técnica/);
+  const { texto, codigo } = await codigoDoEnvio(page);
+  assert.match(texto, /Visita técnica: sim \(R\$ 30,00\)/);
+  const partes = codigo.split('|');
+  assert.equal(partes.length, 15);
+  assert.equal(partes[13], '1');
+  assert.equal(partes[8], '12000', 'o total do código inclui a visita');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+function codigoComVisita({ nome, total }) {
+  const corpo = ['s_mx9b40mnmvmdt', '', '', '', 1, 'diadema', '', total, 'b6abef39', nome, '', '', '1'].join('|');
+  return 'DN1|' + corpo + '|' + soma(corpo);
+}
+function seedDecidida() {
+  const seed = seedImportacao();
+  seed['products/s_mx9b40mnmvmdt'].requiresVisit = false;
+  const r = seed['rules/rule_v1'];
+  r.travel.defaultMode = 'embedded';
+  r.visit = { valueCents: 3000, deductible: false };
+  r.taxes = { bps: 600 }; r.fees = { bps: 229 };
+  return seed;
+}
+
+test('importação: pedido com visita monta o orçamento com a visita cobrada; o valor confere (M-03)', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedDecidida() }), hash: '#/settings/publico' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  // 180 do serviço + 10 do deslocamento embutido + 30 da visita
+  await page.fill('[data-pb-cod]', codigoComVisita({ nome: 'Cliente Visita', total: 22000 }));
+  await page.click('[data-act="pb-importar"]');
+  const conf = await page.locator('.sheet').last().innerText();
+  assert.match(conf, /com visita técnica/);
+  assert.match(conf, /\(R\$ 220,00\) confere/);
+  await page.locator('[data-yes]').last().click();
+  await page.waitForFunction(() => location.hash.startsWith('#/quotes/'));
+  const q = await page.evaluate(() => Store.quoteById(location.hash.split('/')[2]));
+  assert.equal(q.visitChargeCents, 3000);
+  assert.equal(q.grandTotalCents, 22000);
+  assert.match(q.notes, /pediu visita técnica/);
+  assert.match(await page.locator('.brk').innerText(), /Visita técnica[\s\S]*combinada e cobrada[\s\S]*R\$ 30,00/);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('gestor: margem conta impostos e custo do deslocamento e da visita (correção I-05)', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedDecidida() }) });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const q = await page.evaluate(() => {
+    const e = { items: [{ priceTotalCents: 10000, costKnown: true, costTotalCents: 4000, taxesCents: 600, feesCents: 229 }],
+      travelZoneId: 'diadema', visitChargeCents: 3000, visitCreditCents: 0 };
+    return Commerce.recalcTotals(e);
+  });
+  // faturado 100 + 10 (embutido) + 30 (visita) = 140
+  assert.equal(q.grandTotalCents, 14000);
+  // impostos e taxa também sobre os 40 do deslocamento e da visita: 6% de 40 = 2,40; 2,29% de 40 = 0,92
+  assert.equal(q.taxesCents, 600 + 229 + 240 + 92);
+  // o valor do deslocamento e o da visita contam como custo: não geram lucro
+  assert.equal(q.costTotalCents, 4000 + 1000 + 3000);
+  assert.equal(q.grossProfitCents, 14000 - 8000 - 1161);
+  assert.equal(q.marginRealizedBps, Math.round(4839 * 10000 / 14000));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('proposta: deslocamento embutido entra no valor do item, e os itens somam o total (I-05)', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedDecidida() }), hash: '#/settings/publico' });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const corpo = ['s_mx9b40mnmvmdt', '', '', '', 1, 'diadema', '', 19000, 'b6abef39', 'Cliente Embutido', '', ''].join('|');
+  await page.fill('[data-pb-cod]', 'DN1|' + corpo + '|' + soma(corpo));
+  await page.click('[data-act="pb-importar"]');
+  await page.locator('[data-yes]').last().click();
+  await page.waitForFunction(() => location.hash.startsWith('#/quotes/'));
+  await page.click('[data-act="q-whats"]');
+  const t = await page.locator('.sheet textarea').last().inputValue();
+  assert.match(t, /Instalação do perfurado[\s\S]*R\$ 190,00/, 'o item já inclui o deslocamento');
+  assert.doesNotMatch(t, /Deslocamento/);
+  assert.match(t, /Total: R\$ 190,00/);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});

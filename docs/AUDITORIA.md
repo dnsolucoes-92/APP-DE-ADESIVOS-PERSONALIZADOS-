@@ -53,7 +53,7 @@ No gestor, um orçamento novo nasce com o modo padrão da tabela (`50-comercial-
 **Evidência:** [código]. Observação: dentro de `Pricing.priceTravel` há uma leitura de `defaultMode` que nunca executa, porque o modo chega com `|| 'separate'`. Isso é só código morto, sem efeito porque a tela já passa o modo. O comportamento está documentado em `pricing.test.mjs`.
 **Correção proposta:** o orçamentador aplicar o mesmo modo do gestor. Esforço: ~1 h, mais o teste E2E.
 
-### I-05 · A margem do orçamento fica otimista quando há deslocamento
+### I-05 · A margem do orçamento fica otimista quando há deslocamento · ✅ **DECIDIDO E CORRIGIDO** (2026-12-06: deslocamento embutido no preço e na conta da margem; produção com a tabela v2; falta publicar o código na Cloudflare)
 `recalcTotals` conta a receita do deslocamento como lucro integral: não existe campo de custo do deslocamento e os impostos e taxas são calculados só sobre os itens. Há ainda um comentário no código que promete o contrário ("o custo do deslocamento entra na margem…"), sem implementação correspondente.
 **Evidência:** [código] `50-comercial-orcamentos.js` (`recalcTotals`).
 **Impacto:** só a margem exibida; o preço cobrado não muda. **Precisa de decisão do proprietário:** como o deslocamento deve entrar na margem.
@@ -78,7 +78,7 @@ Duas abas criando orçamento ao mesmo tempo podem disputar o mesmo número. Há 
 |---|---|---|
 | M-01 ✅ corrigido e publicado (`1796528375-66ce`) | O sinal no orçamentador público usa arredondamento meio-para-cima (`D.pct`); a trava de produção exige arredondamento para cima (`Math.ceil`). Com sinal diferente de 50% pode faltar 1 centavo e travar a produção. Unificar a regra. | 30 min |
 | M-02 ✅ corrigido e publicado (`1796528375-66ce`) | A confirmação da importação diz "o cliente viu X… sai por X" mesmo quando os valores são iguais (a variável se chama `diferente`, mas só checa se os dois existem). | 15 min |
-| M-03 | Todos os serviços publicados exigem visita técnica, então os botões "Pagar sinal / total" do orçamentador **nunca aparecem** (só aparecem em preço fechado sem visita). É consequência da configuração, não bug; vale revisar se é o desejado. | decisão |
+| M-03 ✅ decidido (2026-12-06: visita opcional, combinada e cobrada; nenhum serviço obriga a visita na produção) | Todos os serviços publicados exigem visita técnica, então os botões "Pagar sinal / total" do orçamentador **nunca aparecem** (só aparecem em preço fechado sem visita). É consequência da configuração, não bug; vale revisar se é o desejado. | decisão |
 | M-04 | Auditoria em memória limitada a 400 registros por sessão; a tela não pagina o restante. | 1 h |
 | M-05 | CI no GitHub (verificação de fidelidade + testes) a cada envio. | adicionado nesta migração, se a permissão permitir |
 | M-06 | Gerar `package-lock.json` na primeira instalação, para builds reproduzíveis. | 5 min |

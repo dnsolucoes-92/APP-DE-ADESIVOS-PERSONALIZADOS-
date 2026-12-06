@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-06: decisões I-05 e M-03 do proprietário
+- **Deslocamento embutido** no preço: o cliente vê só o valor final; a lista de regiões não mostra valor; a proposta distribui o deslocamento nos itens.
+- **Margem (I-05):** impostos e taxa também sobre deslocamento e visita cobrados; o valor da tabela conta como custo (margem deixa de sair otimista).
+- **Visita técnica opcional (M-03):** o cliente pode pedir no orçamentador; é cobrada à parte e não abatida. O código DN1 ganha o 13º campo só quando há visita (o de 12 continua válido). No gestor, a tela "Visita técnica" registra a cobrança e a importação já monta o orçamento com ela.
+- **Produção (dados):** tabela de preços v2 (deslocamento embutido, visita R$ 30 não abatida), "Adesivo vinil" sem visita obrigatória, preços republicados; tudo na auditoria. Conferência 8 de 8.
+- Testes: 59 núcleo, 25 navegador (5 novos), 19 Cloudflare (com o pedido de 13 campos).
+- **Pendente:** publicar o código na Cloudflare (deploy recusado pela trava de segurança da sessão). Até lá a produção já aplica o embutido e a margem antiga; o botão de pedir visita no orçamentador e a leitura do código com visita só entram com o deploy. O artifact não foi republicado (é cópia antiga; `npm run verify` acusa diferença, esperado pela ADR-007).
+
 ## 2026-12-06: dados migrados para a produção e aviso no artifact (autorizado pelo proprietário)
 - **Migração:** backup montado a partir do banco do artifact (empresa, tabela de preços, 3 serviços, 1 orçamento, numeração; 24 documentos com a auditoria) e restaurado na produção pela tela do app. Nada apagado; cópia da produção feita antes.
 - O catálogo de referência que não existe no artifact (8 serviços e a tabela `rule_v1`) foi marcado como **inativo/arquivado**, não apagado, com registro na auditoria.

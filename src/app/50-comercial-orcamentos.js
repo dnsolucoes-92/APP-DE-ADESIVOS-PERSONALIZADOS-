@@ -100,17 +100,30 @@ var Commerce = (function () {
     entity.travelVisible = travel.visibleToCustomer;
     entity.travelWarning = travel.warning ? travel.warning.message : null;
     entity.visitCreditCents = Number.isInteger(entity.visitCreditCents) ? entity.visitCreditCents : 0;
+    /* visita técnica combinada e cobrada (não abatida): entra no total */
+    entity.visitChargeCents = Number.isInteger(entity.visitChargeCents) && entity.visitChargeCents > 0 ? entity.visitChargeCents : 0;
 
-    var billed = sub + travel.chargedCents;
+    var billed = sub + travel.chargedCents + entity.visitChargeCents;
     entity.grandTotalCents = Math.max(0, billed - entity.visitCreditCents);
     /* Margem só existe se TODO item tiver custo cadastrado. Com um item
      * sem custo, a margem do orçamento seria uma mentira otimista. */
     var todosComCusto = items.length > 0 && items.every(function (it) { return it.costKnown; });
     entity.costKnown = todosComCusto;
+    /* Auditoria I-05 (decisão do proprietário, 2026-12-06): deslocamento e
+     * visita entram na conta. Impostos e taxa incidem também sobre o que é
+     * cobrado deles, e o valor da tabela conta como custo (gasolina, hora
+     * de estrada), cobrado ou não: eles cobrem o próprio custo, não geram
+     * lucro, e a margem não sai otimista. */
+    var extra = travel.chargedCents + entity.visitChargeCents;
     var taxes = items.reduce(function (s, it) { return s + (it.taxesCents || 0) + (it.feesCents || 0); }, 0);
+    if (rule && extra > 0) {
+      taxes += D.pct(extra, D.intOr((rule.taxes || {}).bps, 0)) + D.pct(extra, D.intOr((rule.fees || {}).bps, 0));
+    }
     entity.taxesCents = taxes;
+    entity.travelCostCents = travel.valueCents;
     if (todosComCusto) {
-      entity.costTotalCents = items.reduce(function (s, it) { return s + itemCost(it); }, 0);
+      entity.costTotalCents = items.reduce(function (s, it) { return s + itemCost(it); }, 0) + travel.valueCents + entity.visitChargeCents;
+      /* a visita abatida já foi paga antes: a receita do serviço é o faturado */
       entity.grossProfitCents = billed - entity.costTotalCents - taxes;
       entity.marginRealizedBps = billed > 0 ? D.roundDiv(entity.grossProfitCents * 10000, billed) : 0;
     } else {
@@ -290,6 +303,7 @@ var Commerce = (function () {
               <span class="d">${q.travelVisible ? 'cobrado à parte, sem margem' : 'embutido no preço: o cliente não vê esta linha'}</span></td>
               <td>${D.formatBRL(q.travelChargedCents)}</td></tr>`
               : h`<tr><td>Deslocamento<span class="d">${q.travelZoneId ? 'não está sendo cobrado' : 'região não definida'}</span></td><td>—</td></tr>`}
+            ${q.visitChargeCents ? h`<tr><td>Visita técnica<span class="d">combinada e cobrada</span></td><td>${D.formatBRL(q.visitChargeCents)}</td></tr>` : ''}
             ${q.visitCreditCents ? h`<tr><td>Visita técnica abatida</td><td>−${D.formatBRL(q.visitCreditCents)}</td></tr>` : ''}
             <tr class="tot"><td>Total</td><td>${D.formatBRL(q.grandTotalCents || 0)}</td></tr>
           </table>
@@ -571,12 +585,18 @@ var Commerce = (function () {
     var rule = ruleOf(q) || S.activeRule();
     var visit = (rule && rule.visit) || { valueCents: 0, deductible: true };
     var visitValue = D.intOr(visit.valueCents, D.intOr(visit.costCents, 0));
+    /* tabela com visita abatida: o valor sai do total; sem abatimento, a
+     * visita é cobrança à parte e entra no total */
+    var abate = visit.deductible !== false;
+    var atual = abate ? q.visitCreditCents : q.visitChargeCents;
     var s2 = UI.sheet({
       title: 'Visita técnica', subtitle: q.number,
-      body: h`${UI.note('info', 'Se você cobrou a visita para medir e combinou abater no fechamento, registre aqui. O valor sai do total.')}
-        <div class="fld" style="margin-top:14px"><label for="vc">Valor a abater (R$)</label>
+      body: h`${UI.note('info', abate
+          ? 'Se você cobrou a visita para medir e combinou abater no fechamento, registre aqui. O valor sai do total.'
+          : 'A visita é opcional: quando combinada com o cliente, é cobrada e entra no total. Deixe em branco se não houver visita.')}
+        <div class="fld" style="margin-top:14px"><label for="vc">${abate ? 'Valor a abater (R$)' : 'Valor da visita (R$)'}</label>
           <input id="vc" type="text" inputmode="decimal" placeholder="0,00"
-            value="${q.visitCreditCents ? (q.visitCreditCents / 100).toFixed(2).replace('.', ',') : ''}">
+            value="${atual ? (atual / 100).toFixed(2).replace('.', ',') : ''}">
           <div class="hint">Sua visita padrão na tabela: ${D.formatBRL(visitValue)}.</div></div>
         ${visitValue ? h`<button class="btn btn-s" data-fill-visit>Usar ${D.formatBRL(visitValue)}</button>` : ''}`,
       footerHtml: h`<button class="btn" data-sheet-close>Cancelar</button><button class="btn btn-p" data-save>Salvar</button>`
@@ -587,10 +607,11 @@ var Commerce = (function () {
       var v = s2.body.querySelector('#vc').value.trim();
       var cents = v === '' ? 0 : D.parseMoneyToCents(v);
       if (cents === null || cents < 0) return UI.toast('Valor inválido.', 'bad');
-      q.visitCreditCents = cents;
+      if (abate) q.visitCreditCents = cents; else q.visitChargeCents = cents;
       recalcTotals(q);
       await S.saveEntity('quote', q, false);
-      await S.audit('quote.visit.credit', 'quote', q.id, 'Visita abatida: ' + D.formatBRL(cents));
+      await S.audit(abate ? 'quote.visit.credit' : 'quote.visit.charge', 'quote', q.id,
+        (abate ? 'Visita abatida: ' : 'Visita cobrada: ') + D.formatBRL(cents));
       s2.close(); UI.toast('Visita registrada.', 'ok'); App.render();
     };
   });
@@ -685,7 +706,7 @@ var Commerce = (function () {
           travelZoneId: q.travelZoneId || null, travelMode: q.travelMode || 'separate',
           travelZoneName: q.travelZoneName || '', travelCostCents: q.travelCostCents || 0,
           travelChargedCents: q.travelChargedCents || 0, travelVisible: !!q.travelVisible,
-          visitCreditCents: q.visitCreditCents || 0, grandTotalCents: q.grandTotalCents || 0,
+          visitCreditCents: q.visitCreditCents || 0, visitChargeCents: q.visitChargeCents || 0, grandTotalCents: q.grandTotalCents || 0,
           costTotalCents: q.costTotalCents || 0, taxesCents: q.taxesCents || 0,
           grossProfitCents: q.grossProfitCents || 0, marginRealizedBps: q.marginRealizedBps || 0,
           notes: q.notes || '', promisedDate: dateStr ? new Date(dateStr + 'T12:00:00').toISOString() : null,
