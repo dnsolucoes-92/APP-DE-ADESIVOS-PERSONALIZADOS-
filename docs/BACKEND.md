@@ -123,6 +123,7 @@ Os dados restaurados em homologação são dados reais de clientes: depois do en
 - Configuração em `backend/wrangler.toml`, `[env.producao]` (Worker `dn-adesivos`, endereço `https://dn-adesivos.dn-grafica.workers.dev`).
 - Feito: Worker publicado (`npx wrangler deploy --env producao`), chave do proprietário criada (`--env producao`), catálogo de referência colocado, conferência no endereço real **8 de 8**.
 - **Link para clientes:** https://dn-adesivos.dn-grafica.workers.dev/#orcamento
+- 2026-12-06: decisões I-05 e M-03 publicadas (homologação `a420c01a`, produção `2d6bd82a`), conferência 8 de 8.
 - Para publicar nova versão do código em produção: `npm run build:cf && cd backend && npx wrangler deploy --env producao`, depois `cf-verificar`.
 - Falta (proprietário):
   3. Migração real: o proprietário baixa o backup do artifact e restaura em produção (Configuração → App).

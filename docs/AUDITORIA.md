@@ -53,7 +53,7 @@ No gestor, um orçamento novo nasce com o modo padrão da tabela (`50-comercial-
 **Evidência:** [código]. Observação: dentro de `Pricing.priceTravel` há uma leitura de `defaultMode` que nunca executa, porque o modo chega com `|| 'separate'`. Isso é só código morto, sem efeito porque a tela já passa o modo. O comportamento está documentado em `pricing.test.mjs`.
 **Correção proposta:** o orçamentador aplicar o mesmo modo do gestor. Esforço: ~1 h, mais o teste E2E.
 
-### I-05 · A margem do orçamento fica otimista quando há deslocamento · ✅ **DECIDIDO E CORRIGIDO** (2026-12-06: deslocamento embutido no preço e na conta da margem; produção com a tabela v2; falta publicar o código na Cloudflare)
+### I-05 · A margem do orçamento fica otimista quando há deslocamento · ✅ **DECIDIDO E CORRIGIDO** (2026-12-06: deslocamento embutido no preço e na conta da margem; produção com a tabela v2 e o código publicado)
 `recalcTotals` conta a receita do deslocamento como lucro integral: não existe campo de custo do deslocamento e os impostos e taxas são calculados só sobre os itens. Há ainda um comentário no código que promete o contrário ("o custo do deslocamento entra na margem…"), sem implementação correspondente.
 **Evidência:** [código] `50-comercial-orcamentos.js` (`recalcTotals`).
 **Impacto:** só a margem exibida; o preço cobrado não muda. **Precisa de decisão do proprietário:** como o deslocamento deve entrar na margem.
