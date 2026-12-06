@@ -1,5 +1,14 @@
 # Histórico de mudanças
 
+## 2026-12-06: acessos da equipe pela tela, numeração e limpeza (versão Cloudflare, testado localmente)
+- **Configuração → Equipe:** o proprietário cria o acesso de cada pessoa, gera link novo (o antigo para na hora) e desativa acesso. O link aparece uma vez, com copiar e enviar pelo WhatsApp.
+- Criar, trocar link e desativar ficam na auditoria, gravados pelo servidor.
+- **I-08 resolvido na versão Cloudflare:** o servidor recusa número de orçamento/pedido repetido e o contador nunca volta.
+- **Rotina diária:** pedidos do site já tratados há mais de 90 dias são apagados (dados pessoais do público).
+- Migração `0003_numeracao.sql` (só índices; não altera dados).
+- 5 testes novos (16 na versão Cloudflare). Artifact intocado (`npm run verify` igual).
+- **Nada foi publicado na Cloudflare.**
+
 ## 2026-12-05: pedido do site entra direto no gestor (versão Cloudflare, testado localmente)
 - O cliente continua enviando pelo WhatsApp; o mesmo pedido também chega ao sistema.
 - No gestor, o botão "Pedidos do site" lista os pedidos novos; "Montar orçamento" usa a importação que já existia.

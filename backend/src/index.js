@@ -16,10 +16,13 @@
  *   GET    /api/people                (proprietário) pessoas com acesso
  *   POST   /api/people                (proprietário) { name, role } → link de acesso, mostrado uma vez
  *   POST   /api/people/:userId/revoke (proprietário)
+ *   POST   /api/people/:userId/novo-link (proprietário) desativa o link antigo e gera outro
  *   POST   /api/pedidos-site          (PÚBLICO) { codigo } pedido do orçamentador do cliente
  *   GET    /api/pedidos-site          (quem monta orçamento) pedidos novos
  *   POST   /api/pedidos-site/:id/status { status: importado|descartado, quoteId }
  * Todo o resto é servido dos arquivos estáticos (o app).
+ * Rotina diária (cron): apaga pedidos do site já tratados há mais de
+ * DIAS_RETENCAO_PEDIDOS dias e contadores de limite antigos.
  * ===================================================================== */
 import Rbac from '../../src/core/rbac.js';
 import Seed from '../../src/core/seed.js';
@@ -169,11 +172,42 @@ async function putDoc(env, me, col, id, req) {
     if (target && data.role !== 'owner') return fail(409, 'OWNER_SELF_DEMOTION', 'O proprietário continua como Proprietário.');
   }
 
+  // I-08: número de orçamento/pedido não pode repetir. O app escolhe o
+  // número no navegador; aqui o servidor recusa o repetido em vez de deixar
+  // dois documentos com o mesmo número.
+  if ((col === 'quotes' || col === 'orders') && data.number != null) {
+    const dup = await env.DB.prepare(
+      "SELECT id FROM docs WHERE col = ?1 AND id <> ?2 AND json_extract(data, '$.number') = ?3 LIMIT 1"
+    ).bind(col, id, String(data.number)).first();
+    if (dup) return fail(409, 'NUMBER_TAKEN', `O número ${data.number} acabou de ser usado em outra tela. Tente de novo: o sistema usa o próximo número livre.`);
+  }
+
+  // O contador nunca volta: vale o maior valor entre o que está no banco e o
+  // que chegou (duas abas abertas não fazem o contador regredir).
+  if (col === 'counters') {
+    const atual = await getDoc(env, 'counters', id);
+    if (atual) data = mergeCounters(atual, data);
+  }
+
   await env.DB.prepare(
     'INSERT INTO docs (col, id, data, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4, ?5) ' +
     'ON CONFLICT (col, id) DO UPDATE SET data = excluded.data, updated_at = excluded.updated_at, updated_by = excluded.updated_by'
   ).bind(col, id, JSON.stringify(data), now, me.userId).run();
   return json(200, { ok: true });
+}
+
+export function mergeCounters(atual, novo) {
+  const out = Object.assign({}, novo);
+  for (const kind of ['quote', 'order']) {
+    const a = (atual && typeof atual[kind] === 'object' && atual[kind]) || {};
+    const n = (novo && typeof novo[kind] === 'object' && novo[kind]) || {};
+    const m = Object.assign({}, a, n);
+    for (const ano of Object.keys(a)) {
+      if (Number.isInteger(a[ano]) && (!Number.isInteger(n[ano]) || a[ano] > n[ano])) m[ano] = a[ano];
+    }
+    out[kind] = m;
+  }
+  return out;
 }
 
 async function deleteDoc(env, me, col, id) {
@@ -184,17 +218,41 @@ async function deleteDoc(env, me, col, id) {
 }
 
 /* ---------------- pessoas (proprietário) ---------------- */
+
+/* Registro de auditoria feito pelo PRÓPRIO servidor (mesmo formato do app,
+ * para aparecer na tela de Auditoria). Usado nas ações que só existem na API. */
+function auditStmt(env, me, action, entityId, summary) {
+  const now = new Date().toISOString();
+  const id = 'a_' + Date.now().toString(36) + [...crypto.getRandomValues(new Uint8Array(4))].map((x) => x.toString(16).padStart(2, '0')).join('');
+  const rec = {
+    id, organizationId: Seed.ORG_ID, at: now, actorId: me.userId, actorRole: me.role,
+    action, entity: 'membership', entityId, summary, extra: null, serverAt: now
+  };
+  return env.DB.prepare('INSERT INTO audit_log (id, data, actor, at) VALUES (?1, ?2, ?3, ?4)').bind(id, JSON.stringify(rec), me.userId, now);
+}
+
 async function listPeople(env) {
   const r = await env.DB.prepare(
     'SELECT user_id, name, is_owner, created_at, revoked_at, last_used_at FROM access_keys ORDER BY created_at'
   ).all();
+  const mem = await env.DB.prepare("SELECT id, data FROM docs WHERE col = 'memberships'").all();
+  const roles = new Map();
+  for (const m of mem.results) { try { roles.set(m.id, JSON.parse(m.data).role || null); } catch (e) { /* documento ruim: sem função */ } }
   const byUser = new Map();
   for (const k of r.results) {
-    const p = byUser.get(k.user_id) || { userId: k.user_id, name: k.name, isOwner: !!k.is_owner, createdAt: k.created_at, active: false, lastUsedAt: null };
-    if (!k.revoked_at) p.active = true;
+    const p = byUser.get(k.user_id) || { userId: k.user_id, name: k.name, isOwner: !!k.is_owner, createdAt: k.created_at, active: false, lastUsedAt: null, linkCreatedAt: null };
+    if (!k.revoked_at) { p.active = true; p.linkCreatedAt = k.created_at; }
     if (k.last_used_at && (!p.lastUsedAt || k.last_used_at > p.lastUsedAt)) p.lastUsedAt = k.last_used_at;
     p.name = k.name;
     byUser.set(k.user_id, p);
+  }
+  // mesma regra de roleOf, sem uma consulta por pessoa
+  for (const p of byUser.values()) {
+    let role = roles.get(p.userId) || null;
+    if (p.isOwner) role = 'owner';
+    else if (role === 'owner') role = 'admin';
+    else if (!role || !Rbac.ROLES[role]) role = 'customer';
+    p.role = role;
   }
   return [...byUser.values()];
 }
@@ -202,7 +260,7 @@ async function listPeople(env) {
 async function createPerson(env, me, req) {
   let body;
   try { body = await req.json(); } catch (e) { return fail(400, 'BAD_JSON', 'Corpo não é JSON válido.'); }
-  const name = String((body && body.name) || '').trim().slice(0, 80);
+  const name = String((body && body.name) || '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80);
   const role = body && body.role;
   if (name.length < 2) return fail(400, 'BAD_NAME', 'Informe o nome da pessoa.');
   if (!ROLES_ASSIGNABLE.includes(role)) return fail(400, 'BAD_ROLE', 'Função inválida.');
@@ -214,18 +272,48 @@ async function createPerson(env, me, req) {
     env.DB.prepare('INSERT INTO access_keys (key_hash, user_id, name, is_owner, created_at, created_by) VALUES (?1, ?2, ?3, 0, ?4, ?5)')
       .bind(await sha256Hex(code), userId, name, now, me.userId),
     env.DB.prepare('INSERT INTO docs (col, id, data, updated_at, updated_by) VALUES (?1, ?2, ?3, ?4, ?5)')
-      .bind('memberships', userId, JSON.stringify(membership), now, me.userId)
+      .bind('memberships', userId, JSON.stringify(membership), now, me.userId),
+    auditStmt(env, me, 'member.access.create', userId, `Acesso criado para ${name} (${role})`)
   ]);
-  return json(201, { userId, name, role, code });
+  return json(201, { userId, name, role, code, membership });
+}
+
+async function personKeys(env, userId) {
+  return (await env.DB.prepare('SELECT name, is_owner FROM access_keys WHERE user_id = ?1 ORDER BY created_at DESC').bind(userId).all()).results;
 }
 
 async function revokePerson(env, me, userId) {
   if (userId === me.userId) return fail(409, 'SELF_REVOKE', 'Você não pode tirar o seu próprio acesso.');
-  const r = await env.DB.prepare('UPDATE access_keys SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL AND is_owner = 0')
-    .bind(new Date().toISOString(), userId).run();
+  const keys = await personKeys(env, userId);
+  if (!keys.length) return fail(404, 'NO_PERSON', 'Pessoa não encontrada.');
+  if (keys.some((k) => k.is_owner)) return fail(409, 'OWNER_REVOKE', 'O acesso do proprietário não pode ser desativado.');
+  const [r] = await env.DB.batch([
+    env.DB.prepare('UPDATE access_keys SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL AND is_owner = 0')
+      .bind(new Date().toISOString(), userId),
+    auditStmt(env, me, 'member.access.revoke', userId, `Acesso desativado: ${keys[0].name}`)
+  ]);
   return json(200, { ok: true, revoked: r.meta.changes || 0 });
 }
 
+/* Celular perdido ou link vazado: o link antigo para de funcionar na hora e
+ * a pessoa recebe outro. Mesma pessoa (mesmo id), então função e histórico
+ * da auditoria continuam valendo. Também reativa quem estava desativado. */
+async function newLinkForPerson(env, me, userId) {
+  if (userId === me.userId) return fail(409, 'SELF_ROTATE', 'O link do proprietário é trocado pelo script de instalação.');
+  const keys = await personKeys(env, userId);
+  if (!keys.length) return fail(404, 'NO_PERSON', 'Pessoa não encontrada.');
+  if (keys.some((k) => k.is_owner)) return fail(409, 'OWNER_ROTATE', 'O link do proprietário é trocado pelo script de instalação.');
+  const code = newAccessCode();
+  const now = new Date().toISOString();
+  const name = keys[0].name;
+  await env.DB.batch([
+    env.DB.prepare('UPDATE access_keys SET revoked_at = ?1 WHERE user_id = ?2 AND revoked_at IS NULL').bind(now, userId),
+    env.DB.prepare('INSERT INTO access_keys (key_hash, user_id, name, is_owner, created_at, created_by) VALUES (?1, ?2, ?3, 0, ?4, ?5)')
+      .bind(await sha256Hex(code), userId, name, now, me.userId),
+    auditStmt(env, me, 'member.access.rotate', userId, `Novo link de acesso para ${name}; o anterior foi desativado`)
+  ]);
+  return json(200, { userId, name, code });
+}
 
 /* ---------------- pedidos do site (orçamentador do cliente) ---------------- */
 const DN1_CAMPOS = 12;
@@ -365,12 +453,34 @@ async function handleApi(req, env, url) {
     if (parts.length === 1 && method === 'GET') return json(200, await listPeople(env));
     if (parts.length === 1 && method === 'POST') return createPerson(env, me, req);
     if (parts.length === 3 && parts[2] === 'revoke' && method === 'POST') return revokePerson(env, me, parts[1]);
+    if (parts.length === 3 && parts[2] === 'novo-link' && method === 'POST') return newLinkForPerson(env, me, parts[1]);
   }
 
   return fail(404, 'NOT_FOUND', 'Rota inexistente.');
 }
 
+/* ---------------- rotina diária ---------------- */
+const DIAS_RETENCAO_PEDIDOS = 90;
+
+/* Dados pessoais do público (nome e telefone no código DN1) não ficam para
+ * sempre: o pedido já tratado vira orçamento (que tem o próprio cadastro) ou
+ * foi descartado. Pedido ainda "novo" nunca é apagado aqui. */
+export async function limparAntigos(env, agora = new Date()) {
+  const limite = new Date(agora - DIAS_RETENCAO_PEDIDOS * 86400e3).toISOString();
+  const [ped, rate] = await env.DB.batch([
+    env.DB.prepare("DELETE FROM site_orders WHERE status <> 'novo' AND handled_at IS NOT NULL AND handled_at < ?1").bind(limite),
+    env.DB.prepare('DELETE FROM site_rate WHERE substr(bucket, 26, 10) < ?1').bind(new Date(agora - 2 * 86400e3).toISOString().slice(0, 10))
+  ]);
+  const r = { pedidosApagados: ped.meta.changes || 0, contadoresApagados: rate.meta.changes || 0 };
+  console.log('limpeza_diaria', JSON.stringify(r));
+  return r;
+}
+
 export default {
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil(limparAntigos(env, new Date(controller.scheduledTime)));
+  },
+
   async fetch(req, env) {
     const url = new URL(req.url);
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {

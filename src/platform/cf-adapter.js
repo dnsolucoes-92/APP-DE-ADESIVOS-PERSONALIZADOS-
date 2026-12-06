@@ -160,6 +160,7 @@
     sair: function () { return api('POST', 'logout').then(function () { location.href = '/'; }); },
     pessoas: function () { peopleCache = null; return people(); },
     criarAcesso: function (name, role) { peopleCache = null; return api('POST', 'people', { name: name, role: role }); },
-    revogarAcesso: function (userId) { peopleCache = null; return api('POST', 'people/' + encodeURIComponent(userId) + '/revoke'); }
+    revogarAcesso: function (userId) { peopleCache = null; return api('POST', 'people/' + encodeURIComponent(userId) + '/revoke'); },
+    novoLink: function (userId) { peopleCache = null; return api('POST', 'people/' + encodeURIComponent(userId) + '/novo-link'); }
   };
 })();

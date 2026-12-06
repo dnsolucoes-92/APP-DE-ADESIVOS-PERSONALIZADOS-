@@ -25,7 +25,16 @@ navegador ──► Worker "dn-adesivos-hml"
 
 Proteção da cota gratuita: no máximo 10 envios por origem por hora e 300 por dia no total. Acima disso, a API recusa e o cliente continua tendo o WhatsApp.
 
-**Dados pessoais:** nome e telefone do cliente ficam guardados no banco (tabela `site_orders`). Ainda não há rotina de limpeza dos pedidos tratados. Ver "Pendências".
+**Dados pessoais:** nome e telefone do cliente ficam guardados no banco (tabela `site_orders`). Uma **rotina diária** (Cron Trigger, 03:17 de Brasília) apaga os pedidos já tratados (montados ou descartados) há mais de 90 dias. Pedido ainda novo nunca é apagado.
+
+## Acessos da equipe (tela)
+
+Em **Configuração → Equipe**, só para o proprietário (`src/platform/cf-equipe.js`):
+- **Novo acesso:** nome + função (Comercial, Produção ou Administrador). O link aparece **uma única vez**, com "Copiar link" e "Enviar pelo WhatsApp".
+- **Gerar link novo:** celular perdido ou link repassado. O link antigo para na hora; a pessoa continua a mesma (mesma função, mesmo histórico). Também reativa quem estava desativado.
+- **Desativar acesso:** vale na hora, em qualquer aparelho.
+- Criar, trocar link e desativar ficam na **auditoria, gravados pelo servidor** com o autor autenticado.
+- O link do proprietário não aparece nem é trocado por esta tela (só pelo script de instalação).
 
 ## Entrada da equipe: link de acesso (ADR-010)
 
@@ -44,6 +53,9 @@ Proteção da cota gratuita: no máximo 10 envios por origem por hora e 300 por 
 | Pessoa sem função atribuída só consulta | `roleOf` |
 | "Proprietário" gravado para outra pessoa vira "Administrador" | `roleOf` |
 | Auditoria somente-acréscimo; o autor é o autenticado, não o que o navegador diz | gatilhos SQL em `backend/migrations/0001_inicial.sql` e `putDoc` |
+| Número de orçamento/pedido não repete; contador não regride (I-08) | `putDoc`, `mergeCounters`, índice em `0003_numeracao.sql` |
+| Criar, trocar e desativar acessos: só o proprietário, auditado pelo servidor | `createPerson`, `newLinkForPerson`, `revokePerson` |
+| Pedidos do site tratados são apagados após 90 dias | `limparAntigos` (cron diário) |
 | Gravação exige cabeçalho próprio (`x-dn`) e cookie SameSite=Strict, contra CSRF | `handleApi` |
 | Identificador, coleção, formato e tamanho do documento validados | `handleApi`, `putDoc` |
 
@@ -52,13 +64,10 @@ Proteção da cota gratuita: no máximo 10 envios por origem por hora e 300 por 
 - **Leitura:** toda pessoa com acesso lê todas as coleções, inclusive custos. O cálculo de preço roda no navegador e precisa da tabela com custos. Separar isso exige mover o cálculo para o servidor.
 - **Conteúdo do documento:** o servidor confere quem grava em qual coleção, mas não recalcula preço nem limite de desconto. Essas regras continuam no app.
 - **Envio de arte e instalação como app de computador** não existem nesta versão (dependiam da plataforma do Claude). O app já trata a ausência.
-- **Numeração (I-08):** continua a mitigação do app. A numeração atômica no banco é o próximo passo natural.
-- **Tela para criar acessos da equipe:** a API existe (`POST /api/people`) e está testada; a tela ainda não.
+- **Numeração (I-08):** o número continua sendo escolhido no navegador, mas o servidor **recusa número repetido** de orçamento ou pedido (`NUMBER_TAKEN`) e o contador nunca regride. Na nova tentativa o app já usa o próximo número livre. Não é uma sequência no banco: é garantia de unicidade, suficiente para o volume.
 
 ## Pendências
 
-- Tela para criar e revogar acessos da equipe.
-- Limpeza automática de pedidos do site já tratados (sugestão: apagar depois de 90 dias).
 - Publicação em homologação: depende do token da Cloudflare, salvo pelo proprietário nas configurações do ambiente.
 - Botão "Pedidos do site" pode cobrir um link no canto inferior direito da tela do computador.
 
@@ -83,10 +92,10 @@ Proteção da cota gratuita: no máximo 10 envios por origem por hora e 300 por 
 Só em **homologação**, e só com o token da Cloudflare informado pelo formulário seguro da sessão:
 
 1. `wrangler d1 create dn-adesivos-hml` e colocar o `database_id` em `backend/wrangler.toml`.
-2. `wrangler d1 migrations apply dn-adesivos-hml --remote` (aplica `0001` e `0002`).
+2. `wrangler d1 migrations apply dn-adesivos-hml --remote` (aplica `0001`, `0002` e `0003`).
 3. `npm run build:cf && cd backend && wrangler deploy`.
 4. `node scripts/cf-acesso-proprietario.mjs --remote --url https://dn-adesivos-hml.<conta>.workers.dev`.
-5. Ensaio de migração com uma **cópia** do backup, pelo restaurador que já existe no app.
+5. Ensaio de migração com uma **cópia** do backup, pelo restaurador que já existe no app. Se o backup tiver dois orçamentos com o mesmo número (possível no artifact, I-08), o segundo aparece na lista de falhas da restauração: resolver antes da migração real.
 
 Produção (banco próprio, migração real, novo endereço): **só com aprovação do proprietário**.
 

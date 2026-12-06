@@ -74,4 +74,4 @@ O app não tem dependências de execução nem variáveis de ambiente (ver `.env
 
 - Nunca versione backups (`dn-gestao-adesivos*.json`): eles têm dados de clientes. O `.gitignore` bloqueia esses arquivos.
 - Nunca coloque chave de API de pagamento no código: o app roda no navegador. O link InfinitePay usa só a InfiniteTag pública.
-- As funções de equipe só são aplicadas no navegador (`docs/AUDITORIA.md`, C-02). Não dê acesso de edição do artifact a quem não deve ver tudo.
+- No artifact, as funções de equipe só são aplicadas no navegador (`docs/AUDITORIA.md`, C-02). Não dê acesso de edição do artifact a quem não deve ver tudo. Na versão Cloudflare, o servidor confere a função em toda gravação e o proprietário gerencia os acessos pela tela de Equipe.

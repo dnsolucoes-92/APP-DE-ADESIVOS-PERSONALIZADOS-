@@ -313,3 +313,155 @@ test('pedido do site: a API confere o código, ignora repetido, exige função p
   for (let i = 0; i < 15 && !viu429; i++) viu429 = (await pub({ codigo: codigoDN1('Abuso ' + i) })).status === 429;
   assert.ok(viu429, 'sem limite de envios');
 });
+
+/* ------------------------- acessos da equipe (tela) ------------------------- */
+
+test('equipe (tela): o proprietário cria um acesso, a pessoa entra pelo link; link novo derruba o antigo; desativar tira o acesso', async () => {
+  const { ctx, page, erros } = await abrir('#acesso=' + w.ownerCode, { width: 390, height: 844 });
+  await pronto(page);
+  await page.evaluate(() => { location.hash = '#/settings/team'; });
+  const sec = page.locator('[data-cfe]');
+  await sec.waitFor();
+  assert.match(await page.locator('#main').innerText(), /O servidor confere a função em toda gravação/);
+  assert.doesNotMatch(await page.locator('#main').innerText(), /isolamento de verdade exige o backend/);
+  await page.locator('[data-cfe-pessoa]').first().waitFor();
+
+  // validação: nome vazio não cria
+  await page.click('[data-cfe-novo]');
+  await page.click('[data-cfe-criar]');
+  assert.match(await page.locator('.sheet').innerText(), /Informe o nome/);
+  await page.fill('#cfe-nome', 'Paula Produção');
+  await page.selectOption('#cfe-funcao', 'production');
+  await page.click('[data-cfe-criar]');
+  const campo = page.locator('[data-cfe-link]');
+  await campo.waitFor();
+  const link1 = await campo.inputValue();
+  assert.match(link1, /\/#acesso=[A-Za-z0-9_-]{40,}$/);
+  assert.match(await page.getAttribute('[data-cfe-whats]', 'href'), /^https:\/\/wa\.me\/\?text=/);
+  await page.click('.sheet [data-sheet-close]:not(.x)');
+  const card = page.locator('[data-cfe-pessoa]', { hasText: 'Paula Produção' });
+  await card.waitFor();
+  assert.match(await card.innerText(), /Produção/);
+  assert.match(await card.innerText(), /Ativo/);
+  // a lista de funções do app já mostra a pessoa, sem recarregar
+  assert.equal(await page.evaluate(() => Object.values(Store.state.memberships).some((m) => m.role === 'production')), true);
+  const sem = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  assert.ok(sem, 'sem rolagem horizontal no celular');
+
+  const code1 = link1.split('acesso=')[1];
+  assert.equal((await api(code1, 'GET', 'me')).body.role, 'production');
+
+  // link novo: o antigo para na hora
+  await card.locator('[data-cfe-novolink]').click();
+  await page.locator('.sheet [data-yes]').last().click();
+  await page.locator('[data-cfe-link]').waitFor();
+  const code2 = (await page.locator('[data-cfe-link]').inputValue()).split('acesso=')[1];
+  assert.notEqual(code2, code1);
+  await page.click('.sheet [data-sheet-close]:not(.x)');
+  assert.equal((await api(code1, 'GET', 'me')).status, 401);
+  assert.equal((await api(code2, 'GET', 'me')).body.role, 'production', 'mesma pessoa, mesma função');
+
+  // desativar
+  await page.locator('[data-cfe-pessoa]', { hasText: 'Paula Produção' }).locator('[data-cfe-desativar]').click();
+  await page.locator('.sheet [data-yes]').last().click();
+  await page.locator('[data-cfe-pessoa]', { hasText: 'Paula Produção' }).locator('text=Desativado').waitFor({ state: 'attached' });
+  assert.equal((await api(code2, 'GET', 'me')).status, 401);
+
+  // auditoria feita pelo servidor, com o autor autenticado
+  const me = (await api(w.ownerCode, 'GET', 'me')).body;
+  const aud = (await api(w.ownerCode, 'GET', 'col/audit')).body.map((a) => a.data).filter((a) => /^member\.access\./.test(a.action) && /Paula/.test(a.summary));
+  assert.deepEqual(aud.map((a) => a.action).sort(), ['member.access.create', 'member.access.revoke', 'member.access.rotate']);
+  assert.ok(aud.every((a) => a.actorId === me.userId));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('equipe (API): link novo e desativação recusam proprietário, pessoa inexistente e quem não é proprietário', async () => {
+  const me = (await api(w.ownerCode, 'GET', 'me')).body;
+  assert.equal((await api(w.ownerCode, 'POST', 'people/' + me.userId + '/novo-link')).status, 409);
+  assert.equal((await api(w.ownerCode, 'POST', 'people/u_naoexiste/novo-link')).status, 404);
+  assert.equal((await api(w.ownerCode, 'POST', 'people/u_naoexiste/revoke')).status, 404);
+  const adm = (await api(w.ownerCode, 'POST', 'people', { name: 'Admin Teste', role: 'admin' })).body;
+  const outro = (await api(w.ownerCode, 'POST', 'people', { name: 'Outro Teste', role: 'sales' })).body;
+  assert.equal((await api(adm.code, 'POST', 'people/' + outro.userId + '/novo-link')).status, 403);
+  assert.equal((await api(adm.code, 'POST', 'people/' + outro.userId + '/revoke')).status, 403);
+  const lista = (await api(w.ownerCode, 'GET', 'people')).body;
+  assert.equal(lista.find((p) => p.userId === adm.userId).role, 'admin');
+  assert.equal(lista.find((p) => p.isOwner).role, 'owner');
+  assert.equal((await api(w.ownerCode, 'POST', 'people', { name: '\u0000', role: 'sales' })).status, 400);
+});
+
+/* ------------------------- numeração (I-08) ------------------------- */
+
+test('numeração: o servidor recusa número de orçamento/pedido repetido e o contador nunca volta', async () => {
+  const q = (id, number) => api(w.ownerCode, 'PUT', 'doc/quotes/' + id, { id, number, status: 'draft' });
+  assert.equal((await q('q_num_a', 'ORC-2026-0901')).status, 200);
+  const dup = await q('q_num_b', 'ORC-2026-0901');
+  assert.equal(dup.status, 409);
+  assert.equal(dup.body.error.code, 'NUMBER_TAKEN');
+  assert.equal((await q('q_num_a', 'ORC-2026-0901')).status, 200, 'regravar o mesmo orçamento continua permitido');
+  assert.equal((await api(w.ownerCode, 'PUT', 'doc/orders/o_num_a', { id: 'o_num_a', number: 'ORC-2026-0901' })).status, 200, 'pedido e orçamento são séries separadas');
+
+  await api(w.ownerCode, 'PUT', 'doc/counters/seq_t', { id: 'seq_t', quote: { 2026: 7 }, order: { 2026: 2 } });
+  await api(w.ownerCode, 'PUT', 'doc/counters/seq_t', { id: 'seq_t', quote: { 2026: 5, 2027: 1 }, order: { 2026: 3 } });
+  const c = (await api(w.ownerCode, 'GET', 'doc/counters/seq_t')).body.data;
+  assert.deepEqual(c.quote, { 2026: 7, 2027: 1 });
+  assert.deepEqual(c.order, { 2026: 3 });
+});
+
+test('numeração: dois orçamentos novos no app (abas com estado antigo) não saem com o mesmo número', async () => {
+  const a = await abrir('#acesso=' + w.ownerCode);
+  await pronto(a.page);
+  const b = await abrir('#acesso=' + w.ownerCode);
+  await pronto(b.page);
+  // cada aba escolhe o número com o estado que carregou (o caminho real do app)
+  const criar = (page) => page.evaluate(async () => {
+    const number = await Store.nextNumber('quote');
+    const id = 'q_aba_' + Math.random().toString(36).slice(2, 8);
+    try { await Store.saveEntity('quote', { id, number, status: 'draft', items: [] }, true); return { number, r: 'ok' }; }
+    catch (e) { return { number, r: e.code || e.message }; }
+  });
+  const ra = await criar(a.page);
+  const rb = await criar(b.page);
+  assert.equal(ra.r, 'ok');
+  assert.equal(rb.number, ra.number, 'sem o servidor, as duas abas pegariam o mesmo número');
+  assert.match(rb.r, /NUMBER_TAKEN|acabou de ser usado/);
+  // nova tentativa na mesma aba já sai com o número seguinte
+  const rb2 = await criar(b.page);
+  assert.equal(rb2.r, 'ok');
+  assert.notEqual(rb2.number, ra.number);
+  await a.ctx.close(); await b.ctx.close();
+});
+
+/* ------------------------- rotina diária ------------------------- */
+
+test('rotina diária: apaga pedidos do site tratados há mais de 90 dias e mantém os novos', async () => {
+  // outra origem: os testes anteriores já gastaram o limite de envios por hora da origem padrão
+  const pub = (b) => fetch(w.url + '/api/pedidos-site', { method: 'POST', headers: { 'x-dn': '1', 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.90' }, body: JSON.stringify(b) });
+  assert.equal((await pub({ codigo: codigoDN1('Limpeza Tratado') })).status, 201);
+  assert.equal((await pub({ codigo: codigoDN1('Limpeza Novo') })).status, 201);
+  const l = (await api(w.ownerCode, 'GET', 'pedidos-site')).body;
+  const tratado = l.find((p) => p.nome === 'Limpeza Tratado');
+  assert.equal((await api(w.ownerCode, 'POST', 'pedidos-site/' + tratado.id + '/status', { status: 'descartado' })).status, 200);
+
+  // a limpeza roda em segundo plano (waitUntil): espera o registro dela no log
+  const roda = async (dias) => {
+    const antes = (w.log().match(/limpeza_diaria \{[^}]*\}/g) || []).length;
+    // disparo local do cron (rota do wrangler dev; não existe em produção)
+    const r = await fetch(w.url + '/cdn-cgi/local/explorer/api/local/scheduled?worker=dn-adesivos-hml', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ cron: '17 6 * * *', scheduled_time: Date.now() + dias * 86400e3 })
+    });
+    assert.equal((await r.json()).result.outcome, 'ok');
+    for (let i = 0; i < 40; i++) {
+      const todos = w.log().match(/limpeza_diaria \{[^}]*\}/g) || [];
+      if (todos.length > antes) return JSON.parse(todos[todos.length - 1].slice('limpeza_diaria '.length));
+      await new Promise((ok) => setTimeout(ok, 250));
+    }
+    throw new Error('a rotina diária não registrou execução');
+  };
+  assert.equal((await roda(30)).pedidosApagados, 0, 'tratado há 30 dias continua');
+  assert.ok((await roda(91)).pedidosApagados >= 1, 'tratado há mais de 90 dias é apagado');
+  // o pedido novo (não tratado) continua, mesmo antigo
+  assert.ok((await api(w.ownerCode, 'GET', 'pedidos-site')).body.some((p) => p.nome === 'Limpeza Novo'));
+});

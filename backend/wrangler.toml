@@ -18,5 +18,10 @@ database_name = "dn-adesivos-hml"
 database_id = "00000000-0000-0000-0000-000000000000"
 migrations_dir = "migrations"
 
+# Rotina diária (03:17 em Brasília): apaga pedidos do site tratados há mais
+# de 90 dias e contadores de limite antigos. Cron Triggers são grátis.
+[triggers]
+crons = ["17 6 * * *"]
+
 [observability]
 enabled = true

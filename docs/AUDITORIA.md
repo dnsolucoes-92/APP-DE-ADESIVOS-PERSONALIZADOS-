@@ -64,7 +64,7 @@ A coleção `audit` tem a mesma regra de gravação das demais (`admin`). Limita
 `https://pay.infinitepay.io/<tag>/<valor>` foi tirado de um exemplo, não de documentação. O próprio código pede "um teste de R$ 1,00 antes de ir para cliente". A InfinitePay também não avisa o sistema quando o cliente paga: o pagamento é lançado à mão.
 **Evidência:** [código] `src/core/publico.js`. **Ação:** o proprietário faz um pagamento real de R$ 1,00 pelo link gerado.
 
-### I-08 · A numeração de orçamento e pedido não usa transação
+### I-08 · A numeração de orçamento e pedido não usa transação · 🟢 **RESOLVIDO na versão Cloudflare** (o servidor recusa número repetido e o contador não regride; testado com duas abas). Continua aberto no artifact.
 Duas abas criando orçamento ao mesmo tempo podem disputar o mesmo número. Há mitigação (confere os números existentes e avança), mas não é garantia.
 **Evidência:** [código] `20-store.js` (`nextNumber`). Baixo risco no volume atual.
 

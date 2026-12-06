@@ -1,6 +1,6 @@
 # Proposta: backend próprio sem custo
 
-**Condição do proprietário:** custo zero. **Status:** aprovada pelo proprietário. Etapas 1 a 3 implementadas e testadas **localmente** (ver `docs/BACKEND.md`). Nada foi criado na conta da Cloudflare ainda.
+**Condição do proprietário:** custo zero. **Status:** aprovada pelo proprietário. Etapas 1 a 4 implementadas e testadas **localmente** (ver `docs/BACKEND.md`). Nada foi criado na conta da Cloudflare ainda.
 
 ## O que o backend resolve
 
@@ -41,7 +41,7 @@ Fontes: [limites do D1](https://developers.cloudflare.com/d1/platform/limits), [
 1. Banco D1 `dn-adesivos-hml` (homologação) e API em Worker que valida a função em toda gravação.
 2. Nova camada `Store` falando com a API, com as mesmas funções que as telas já usam.
 3. Testes atuais rodando contra a API real de homologação.
-4. Login da equipe por link de acesso (API pronta; falta a tela de criar acessos).
+4. Login da equipe por link de acesso, com tela para criar, trocar e desativar acessos (pronto, testado localmente).
 5. Ensaio de migração com uma cópia do backup, em homologação.
 6. Com sua aprovação: banco de produção, migração real e novo endereço.
 
