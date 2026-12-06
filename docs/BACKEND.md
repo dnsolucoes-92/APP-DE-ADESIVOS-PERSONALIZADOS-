@@ -1,6 +1,6 @@
 # Backend próprio (Cloudflare Workers + D1)
 
-**Estado (2026-12-06):** publicado em **homologação** em https://dn-adesivos-hml.dn-grafica.workers.dev (Worker `dn-adesivos-hml` + D1 `dn-adesivos-hml`, região ENAM), com catálogo de referência e **nenhum dado de cliente**. Conferido no endereço real com `scripts/cf-verificar.mjs` (7 de 7). **Produção não existe** e nenhum dado de produção foi migrado. O artifact continua sendo o sistema em uso.
+**Estado (2026-12-06):** **produção** publicada em https://dn-adesivos.dn-grafica.workers.dev (Worker `dn-adesivos` + D1 `dn-adesivos`), aguardando a migração dos dados reais pelo proprietário. Também publicado em **homologação** em https://dn-adesivos-hml.dn-grafica.workers.dev (Worker `dn-adesivos-hml` + D1 `dn-adesivos-hml`, região ENAM), com catálogo de referência e **nenhum dado de cliente**. Conferido no endereço real com `scripts/cf-verificar.mjs` (7 de 7). **Produção não existe** e nenhum dado de produção foi migrado. O artifact continua sendo o sistema em uso.
 
 ## Como funciona
 
@@ -73,7 +73,6 @@ Em **Configuração → Equipe**, só para o proprietário (`src/platform/cf-equ
 
 ## Pendências
 
-- Publicar a produção (passos acima), com autorização do proprietário.
 - Migração real com o backup do artifact (proprietário).
 - Limite de tentativas em `/api/login`: o endereço `workers.dev` não tem zona própria, então a regra de limite do painel não se aplica. Força bruta é inviável (código de 256 bits); o risco que sobra é gastar a cota gratuita.
 - Botão "Pedidos do site" pode cobrir um link no canto inferior direito da tela do computador.
@@ -118,13 +117,14 @@ Testado automaticamente (`npm run test:cf`, teste "migração"); falta o ensaio 
 
 Os dados restaurados em homologação são dados reais de clientes: depois do ensaio, decidir se ficam (homologação vira produção) ou se o banco é recriado.
 
-### Produção (preparada, NÃO publicada)
+### Produção (publicada em 2026-12-06, com autorização do proprietário)
 
-- Banco `dn-adesivos` criado em 2026-12-06 com as migrações 0001 a 0004 aplicadas. **Vazio.**
+- Banco `dn-adesivos` criado em 2026-12-06 com as migrações 0001 a 0004 aplicadas. Só catálogo de referência até a migração real.
 - Configuração em `backend/wrangler.toml`, `[env.producao]` (Worker `dn-adesivos`, endereço `https://dn-adesivos.dn-grafica.workers.dev`).
-- A publicação do Worker foi **bloqueada pela trava de segurança da sessão** e aguarda autorização explícita do proprietário. Passos restantes:
-  1. `npm run build:cf && cd backend && npx wrangler deploy --env producao`
-  2. `node scripts/cf-acesso-proprietario.mjs --remote --env producao --url https://dn-adesivos.dn-grafica.workers.dev --saida acesso-proprietario-producao.txt`
+- Feito: Worker publicado (`npx wrangler deploy --env producao`), chave do proprietário criada (`--env producao`), catálogo de referência colocado, conferência no endereço real **8 de 8**.
+- **Link para clientes:** https://dn-adesivos.dn-grafica.workers.dev/#orcamento
+- Para publicar nova versão do código em produção: `npm run build:cf && cd backend && npx wrangler deploy --env producao`, depois `cf-verificar`.
+- Falta (proprietário):
   3. Migração real: o proprietário baixa o backup do artifact e restaura em produção (Configuração → App).
   4. Publicar preços (Configuração → Orçamentador do cliente) e `node scripts/cf-verificar.mjs --url https://dn-adesivos.dn-grafica.workers.dev --acesso acesso-proprietario-producao.txt`.
   5. Criar os acessos da equipe e trocar o link enviado aos clientes.
