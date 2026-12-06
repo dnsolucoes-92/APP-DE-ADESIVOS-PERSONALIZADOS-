@@ -13,19 +13,18 @@
   'use strict';
   var h = UI.html, icon = UI.icon, S = Store, O = Ops, C = Commerce;
 
-  /* endereço desta ferramenta; se um dia ela for recriada, ele muda e o
-   * campo abaixo é editável justamente por isso */
-  var LINK_PADRAO = 'https://claude.ai/artifact/JFUTxxrm8cbuxAyCddQoPR#orcamento';
+  /* Endereço definitivo da ferramenta (versão própria na Cloudflare). Desde
+   * a migração de 2026-12-06 o artifact é só cópia: o link que vai para o
+   * cliente aponta para cá também quando o Painel é aberto no artifact. */
+  var ENDERECO_NOVO = 'https://dn-adesivos.dn-grafica.workers.dev';
 
   /* Na versão própria (Cloudflare) o orçamentador mora no mesmo endereço
    * do app: o link salvo do artifact antigo não vale lá. */
   function linkCliente() {
     var st = (S.state.org && S.state.org.settings) || {};
-    if (window.dnPlataforma) {
-      if (st.publicLink && !/claude\.ai\/artifact\//.test(st.publicLink)) return st.publicLink;
-      return location.origin + '/#orcamento';
-    }
-    return st.publicLink || LINK_PADRAO;
+    /* um link próprio salvo vale; o do artifact antigo, não */
+    if (st.publicLink && !/claude\.ai\/artifact\//.test(st.publicLink)) return st.publicLink;
+    return (window.dnPlataforma ? location.origin : ENDERECO_NOVO) + '/#orcamento';
   }
   /* versão própria publica os preços pelo botão; no artifact, pelo Claude */
   function publicaSozinho() { return !!(window.dnPlataforma && window.dnPlataforma.publicarPrecos); }
@@ -34,6 +33,21 @@
     var nome = (S.state.org && S.state.org.name) || 'DN Adesivos';
     return 'Olá! Monte o orçamento do seu adesivo pelo celular, com o valor na hora: ' + link + ' (' + nome + ')';
   }
+
+  /* Aviso do Painel, só no artifact: a ferramenta mudou de endereço. O que
+   * for lançado aqui depois da migração não aparece lá. */
+  O.cardMudouEndereco = function () {
+    if (window.dnPlataforma) return '';
+    return h`<section class="sec" data-mudou-endereco>
+      <div class="note warn">${icon('warn')}<div style="min-width:0">
+        <b>A ferramenta mudou de endereço.</b> Os dados foram copiados para o endereço novo em 06/12/2026.
+        A partir de agora, use só ele: o que for lançado aqui não aparece lá.
+        <div class="mono t-xs" style="margin-top:6px;word-break:break-all">${ENDERECO_NOVO}</div>
+        <div class="row" style="margin-top:8px;gap:8px">
+          <a class="btn btn-s btn-p" target="_blank" rel="noopener" href="${ENDERECO_NOVO}" data-mudou-endereco-abrir>Abrir o endereço novo</a>
+        </div>
+      </div></div></section>`;
+  };
 
   /* Cartão do Painel: o link que vai para o cliente, à vista de quem vende. */
   O.cardLinkCliente = function () {

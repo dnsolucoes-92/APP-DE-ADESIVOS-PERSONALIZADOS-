@@ -5,6 +5,7 @@
 - **Regra desta etapa:** nenhuma funcionalidade foi alterada durante a auditoria.
 - **Atualização de 2026-12-05 (versão publicada `1796507189-09ab`):** I-01, I-02 e I-03 **corrigidos** com autorização do proprietário, cada um com testes que falham na versão antiga e passam na nova. I-07 confirmado pelo proprietário. Os demais itens continuam registrados e aguardando decisão.
 - **Atualização de 2026-12-06 (versão publicada `1796528375-66ce`):** I-04, M-01 e M-02 publicados no artifact, com o cartão "Link para seus clientes" no Painel. Só o `index.html` mudou; os dados do banco do artifact foram conferidos depois da publicação e estão intactos.
+- **Atualização de 2026-12-06 (`1796529089-0138`):** dados migrados para a produção (C-01 passa a ter banco real com backup automático do D1); o artifact mostra o aviso de mudança de endereço.
 
 Legenda das evidências:
 - **[teste]**: reproduzido por teste automatizado deste repositório

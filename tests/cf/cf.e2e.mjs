@@ -596,6 +596,7 @@ test('link do cliente: no Painel aponta para este endereço (não para o artifac
   const url = page.locator('[data-link-cliente-url]');
   await url.waitFor();
   assert.equal(await url.innerText(), w.url + '/#orcamento');
+  assert.equal(await page.locator('[data-mudou-endereco]').count(), 0, 'o aviso de mudança é só do artifact');
   assert.doesNotMatch(decodeURIComponent(await page.getAttribute('[data-link-cliente-whats]', 'href')), /claude\.ai/);
 
   // o proprietário confere como o cliente vê, na mesma sessão

@@ -378,7 +378,10 @@ test('gestor: o Painel mostra o link para clientes, com copiar e WhatsApp', asyn
   const card = page.locator('[data-link-cliente]');
   await card.waitFor();
   assert.match(await card.innerText(), /Link para seus clientes/);
-  assert.match(await page.locator('[data-link-cliente-url]').innerText(), /#orcamento$/);
+  // no artifact, o link do cliente aponta para o endereço novo, e o Painel avisa da mudança
+  assert.equal(await page.locator('[data-link-cliente-url]').innerText(), 'https://dn-adesivos.dn-grafica.workers.dev/#orcamento');
+  assert.match(await page.locator('[data-mudou-endereco]').innerText(), /mudou de endereço/);
+  assert.equal(await page.getAttribute('[data-mudou-endereco-abrir]', 'href'), 'https://dn-adesivos.dn-grafica.workers.dev');
   const whats = await page.getAttribute('[data-link-cliente-whats]', 'href');
   assert.match(decodeURIComponent(whats), /^https:\/\/wa\.me\/\?text=.*#orcamento/);
   assert.ok(await semRolagemHorizontal(page));

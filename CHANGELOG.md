@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-06: dados migrados para a produção e aviso no artifact (autorizado pelo proprietário)
+- **Migração:** backup montado a partir do banco do artifact (empresa, tabela de preços, 3 serviços, 1 orçamento, numeração; 24 documentos com a auditoria) e restaurado na produção pela tela do app. Nada apagado; cópia da produção feita antes.
+- O catálogo de referência que não existe no artifact (8 serviços e a tabela `rule_v1`) foi marcado como **inativo/arquivado**, não apagado, com registro na auditoria.
+- Preços publicados na produção: os mesmos 3 serviços do artifact. Conferência no endereço real 8 de 8.
+- **Artifact `1796529089-0138`:** aviso "A ferramenta mudou de endereço" no Painel, e o link para clientes aponta para a produção.
+- **Pendente:** publicar este código na Cloudflare (a mudança não altera nada visível lá). A trava de segurança da sessão recusou o deploy.
+
 ## 2026-12-06: artifact republicado (`1796528375-66ce`, autorizado pelo proprietário)
 - Leva ao artifact o que já estava na produção: cartão "Link para seus clientes" no Painel, I-04, M-01 e M-02.
 - Texto do dono passa a depender da plataforma ("dono da ferramenta" na Cloudflare, "dono do artefato" no artifact).

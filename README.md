@@ -11,7 +11,7 @@ https://claude.ai/artifact/JFUTxxrm8cbuxAyCddQoPR
 Versão Cloudflare em **produção**: https://dn-adesivos.dn-grafica.workers.dev (link para clientes: `/#orcamento`)
 Homologação (testes, sem dados de clientes): https://dn-adesivos-hml.dn-grafica.workers.dev
 
-> **Estado do repositório:** fonte recuperada do artifact (versão `1796427845-f9e0`) e evoluída; versão publicada atual do artifact: `1796528375-66ce`, com fidelidade byte a byte comprovada. Os arquivos-fonte e os testes originais não foram preservados; a suíte de testes atual foi reconstruída. Veja `docs/AUDITORIA.md`.
+> **Estado do repositório:** fonte recuperada do artifact (versão `1796427845-f9e0`) e evoluída; versão publicada atual do artifact: `1796529089-0138`, com fidelidade byte a byte comprovada. Os arquivos-fonte e os testes originais não foram preservados; a suíte de testes atual foi reconstruída. Veja `docs/AUDITORIA.md`.
 
 ## Estrutura
 

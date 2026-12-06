@@ -1,7 +1,7 @@
 {
   "comment": "Ordem de montagem de dist/index.html. 'lines' é o intervalo (inclusivo) no original de onde cada arquivo foi extraído; serve só para auditoria e para scripts/extract-from-original.mjs. 'baseline' é a última versão publicada no artifact: npm run verify compara dist/ com ela (ADR-007).",
   "original": "original/artifact-v1796427845-f9e0/index.html",
-  "baseline": "original/artifact-v1796528375-66ce/index.html",
+  "baseline": "original/artifact-v1796529089-0138/index.html",
   "parts": [
     {
       "file": "src/shell/10-head.html",
