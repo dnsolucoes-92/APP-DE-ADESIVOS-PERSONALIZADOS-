@@ -1,5 +1,12 @@
 # Histórico de mudanças
 
+## 2026-12-06: versão Cloudflare publicada em homologação
+- https://dn-adesivos-hml.dn-grafica.workers.dev, com banco D1 próprio, migrações 0001 a 0003 e rotina diária agendada.
+- Só catálogo de referência (`scripts/cf-semear-catalogo.mjs`); nenhum dado de cliente.
+- `scripts/cf-verificar.mjs`: conferência no endereço real, 7 de 7 itens OK.
+- Teste novo do ensaio de migração (backup do artifact restaurado pela tela; 17 na versão Cloudflare).
+- **Produção não foi criada; artifact intocado.**
+
 ## 2026-12-06: acessos da equipe pela tela, numeração e limpeza (versão Cloudflare, testado localmente)
 - **Configuração → Equipe:** o proprietário cria o acesso de cada pessoa, gera link novo (o antigo para na hora) e desativa acesso. O link aparece uma vez, com copiar e enviar pelo WhatsApp.
 - Criar, trocar link e desativar ficam na auditoria, gravados pelo servidor.

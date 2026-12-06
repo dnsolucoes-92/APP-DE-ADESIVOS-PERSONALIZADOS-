@@ -465,3 +465,78 @@ test('rotina diária: apaga pedidos do site tratados há mais de 90 dias e mant�
   // o pedido novo (não tratado) continua, mesmo antigo
   assert.ok((await api(w.ownerCode, 'GET', 'pedidos-site')).body.some((p) => p.nome === 'Limpeza Novo'));
 });
+
+/* ------------------------- ensaio de migração (backup) ------------------------- */
+
+test('migração: backup no formato do artifact é restaurado pela tela; número repetido vira falha listada, o resto entra; baixar o backup funciona', async () => {
+  const agora = new Date().toISOString();
+  const org = 'org_dn';
+  const backup = {
+    format: 'dn-gestao-adesivos', backupVersion: 1, generatedAt: agora, organizationId: org,
+    org: Object.assign({}, Seed.organization, { name: 'DN Migrada' }),
+    counters: { id: 'seq', organizationId: org, quote: { 2026: 950 }, order: { 2026: 40 } },
+    rules: [], products: [],
+    customers: [
+      { id: 'c_mig_1', organizationId: org, name: 'Cliente Migrado Um', phone: '11911110000' },
+      { id: 'c_mig_2', organizationId: org, name: 'Cliente Migrado Dois', phone: '11922220000' }
+    ],
+    quotes: [
+      { id: 'q_mig_1', organizationId: org, number: 'ORC-2026-0940', status: 'approved', customerId: 'c_mig_1', items: [], grandTotalCents: 15000 },
+      // mesmo número de um orçamento que já existe neste banco (criado no teste de numeração)
+      { id: 'q_mig_dup', organizationId: org, number: 'ORC-2026-0901', status: 'draft', customerId: 'c_mig_2', items: [] }
+    ],
+    orders: [{ id: 'o_mig_1', organizationId: org, number: 'PED-2026-0039', status: 'in_production', quoteId: 'q_mig_1', customerId: 'c_mig_1', items: [], grandTotalCents: 15000, paidCents: 7500 }],
+    payments: [{ id: 'pay_mig_1', organizationId: org, orderId: 'o_mig_1', amountCents: 7500, method: 'pix' }],
+    // funções da equipe do artifact (ids de contas Claude, que não existem aqui)
+    memberships: [{ id: 'user_artifact_vendas', organizationId: org, role: 'sales' }],
+    auditSnapshot: []
+  };
+
+  const { ctx, page, erros } = await abrir('#acesso=' + w.ownerCode);
+  await pronto(page);
+  await page.evaluate(() => { location.hash = '#/settings/app'; });
+  await page.locator('[data-act="backup-pick"]').waitFor();
+  const chooser = page.waitForEvent('filechooser');
+  await page.click('[data-act="backup-pick"]');
+  await (await chooser).setFiles({ name: 'backup-artifact.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(backup)) });
+  await page.locator('.sheet [data-yes]').last().click();
+  const falhas = page.locator('.sheet', { hasText: 'Restaurado com falhas' });
+  await falhas.waitFor({ timeout: 30000 });
+  const txt = await falhas.innerText();
+  assert.match(txt, /quotes\/q_mig_dup/);
+  assert.match(txt, /ORC-2026-0901/);
+  assert.match(txt, /1 com falha/);
+
+  // o resto entrou e persiste no servidor
+  const doc = async (p) => (await api(w.ownerCode, 'GET', 'doc/' + p)).body;
+  assert.equal((await doc('customers/c_mig_2')).data.name, 'Cliente Migrado Dois');
+  assert.equal((await doc('quotes/q_mig_1')).data.number, 'ORC-2026-0940');
+  assert.equal((await doc('orders/o_mig_1')).data.paidCents, 7500);
+  assert.equal((await doc('payments/pay_mig_1')).exists, true);
+  assert.equal((await doc('quotes/q_mig_dup')).exists, false);
+  assert.equal((await doc('org/profile')).data.name, 'DN Migrada');
+  const seq = (await doc('counters/seq')).data;
+  assert.ok(seq.quote['2026'] >= 950 && seq.order['2026'] >= 40, 'contador do backup não pode regredir nem ser ignorado');
+  // a função de quem não tem acesso aqui não dá acesso a ninguém
+  assert.equal((await api(w.ownerCode, 'GET', 'people')).body.some((p) => p.userId === 'user_artifact_vendas'), false);
+
+  // depois da migração, o próximo orçamento sai depois do maior número migrado
+  await page.reload();
+  await pronto(page);
+  const prox = await page.evaluate(() => Store.nextNumber('quote'));
+  assert.ok(Number(prox.split('-').pop()) > 950, 'próximo número ' + prox);
+
+  // baixar o backup (adaptador de downloads da versão Cloudflare)
+  await page.evaluate(() => { location.hash = '#/settings/app'; });
+  await page.locator('[data-act="backup-save"]').waitFor();
+  const dl = page.waitForEvent('download');
+  await page.click('[data-act="backup-save"]');
+  const arq = await dl;
+  assert.match(arq.suggestedFilename(), /^backup-gestao-adesivos-\d{4}-\d{2}-\d{2}\.json$/);
+  const conteudo = JSON.parse(readFileSync(await arq.path(), 'utf8'));
+  assert.equal(conteudo.format, 'dn-gestao-adesivos');
+  assert.ok(conteudo.customers.some((c) => c.id === 'c_mig_1'));
+  assert.ok(conteudo.orders.some((o) => o.id === 'o_mig_1'));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});

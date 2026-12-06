@@ -1,6 +1,6 @@
 # Proposta: backend próprio sem custo
 
-**Condição do proprietário:** custo zero. **Status:** aprovada pelo proprietário. Etapas 1 a 4 implementadas e testadas **localmente** (ver `docs/BACKEND.md`). Nada foi criado na conta da Cloudflare ainda.
+**Condição do proprietário:** custo zero. **Status:** aprovada pelo proprietário. Etapas 1 a 4 implementadas; publicado em homologação em 2026-12-06 (ver `docs/BACKEND.md`). Falta o ensaio com o backup real e a produção.
 
 ## O que o backend resolve
 

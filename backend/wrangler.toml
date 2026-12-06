@@ -14,8 +14,8 @@ not_found_handling = "single-page-application"
 [[d1_databases]]
 binding = "DB"
 database_name = "dn-adesivos-hml"
-# Preenchido quando o banco de homologação for criado na conta.
-database_id = "00000000-0000-0000-0000-000000000000"
+# Banco de homologação criado em 2026-12-06 (região ENAM). Identificador não é segredo.
+database_id = "454051ec-2ced-4160-9687-1fcc3d768210"
 migrations_dir = "migrations"
 
 # Rotina diária (03:17 em Brasília): apaga pedidos do site tratados há mais

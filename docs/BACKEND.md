@@ -1,6 +1,6 @@
 # Backend próprio (Cloudflare Workers + D1)
 
-**Estado:** implementado e testado **localmente** (Worker e banco D1 rodando no `workerd`, sem conta). **Ainda não existe na Cloudflare:** nada foi criado na conta e nenhum dado de produção foi migrado. O artifact continua sendo o sistema em uso.
+**Estado (2026-12-06):** publicado em **homologação** em https://dn-adesivos-hml.dn-grafica.workers.dev (Worker `dn-adesivos-hml` + D1 `dn-adesivos-hml`, região ENAM), com catálogo de referência e **nenhum dado de cliente**. Conferido no endereço real com `scripts/cf-verificar.mjs` (7 de 7). **Produção não existe** e nenhum dado de produção foi migrado. O artifact continua sendo o sistema em uso.
 
 ## Como funciona
 
@@ -68,7 +68,8 @@ Em **Configuração → Equipe**, só para o proprietário (`src/platform/cf-equ
 
 ## Pendências
 
-- Publicação em homologação: depende do token da Cloudflare, salvo pelo proprietário nas configurações do ambiente.
+- Ensaio de migração com o backup real (proprietário; passos acima).
+- Limite de tentativas em `/api/login`: o endereço `workers.dev` não tem zona própria, então a regra de limite do painel não se aplica. Força bruta é inviável (código de 256 bits); o risco que sobra é gastar a cota gratuita.
 - Botão "Pedidos do site" pode cobrir um link no canto inferior direito da tela do computador.
 
 ## Custo e limites (plano gratuito)
@@ -87,17 +88,33 @@ Em **Configuração → Equipe**, só para o proprietário (`src/platform/cf-equ
 | `node scripts/cf-acesso-proprietario.mjs --local --url http://127.0.0.1:8787` | Cria a chave do proprietário local e grava o link em `acesso-proprietario.txt` (fora do git) |
 | `npm run test:cf` | Testes do app real contra o Worker real, com banco novo a cada execução |
 
-## Publicação (ainda não feita)
+## Publicação
 
-Só em **homologação**, e só com o token da Cloudflare informado pelo formulário seguro da sessão:
+### Homologação (feita em 2026-12-06)
 
-1. `wrangler d1 create dn-adesivos-hml` e colocar o `database_id` em `backend/wrangler.toml`.
-2. `wrangler d1 migrations apply dn-adesivos-hml --remote` (aplica `0001`, `0002` e `0003`).
-3. `npm run build:cf && cd backend && wrangler deploy`.
-4. `node scripts/cf-acesso-proprietario.mjs --remote --url https://dn-adesivos-hml.<conta>.workers.dev`.
-5. Ensaio de migração com uma **cópia** do backup, pelo restaurador que já existe no app. Se o backup tiver dois orçamentos com o mesmo número (possível no artifact, I-08), o segundo aparece na lista de falhas da restauração: resolver antes da migração real.
+1. `wrangler d1 create dn-adesivos-hml` → `database_id` em `backend/wrangler.toml`.
+2. `wrangler d1 migrations apply dn-adesivos-hml --remote` (`0001`, `0002`, `0003`).
+3. `npm run build:cf && cd backend && wrangler deploy` (também agenda a rotina diária).
+4. `node scripts/cf-acesso-proprietario.mjs --remote --url https://dn-adesivos-hml.dn-grafica.workers.dev --saida acesso-proprietario-hml.txt`
+5. `node scripts/cf-semear-catalogo.mjs --url https://dn-adesivos-hml.dn-grafica.workers.dev` (só catálogo; não sobrescreve).
+6. `node scripts/cf-verificar.mjs --url https://dn-adesivos-hml.dn-grafica.workers.dev` (conferência pós-publicação).
 
-Produção (banco próprio, migração real, novo endereço): **só com aprovação do proprietário**.
+Para publicar uma nova versão do código: passo 3 e depois o passo 6. Se houver migração nova, o passo 2 antes.
+
+### Ensaio de migração (feito pelo proprietário, com uma CÓPIA do backup)
+
+Testado automaticamente (`npm run test:cf`, teste "migração"); falta o ensaio com os dados reais:
+1. No artifact: Configuração → App → **Baixar backup**.
+2. Em homologação, entrando pelo link do proprietário: Configuração → App → **Restaurar de arquivo**. Nada é apagado.
+3. Se aparecer "Restaurado com falhas" com `NUMBER_TAKEN`, há dois orçamentos/pedidos com o mesmo número no artifact (I-08): anote e decida qual número trocar antes da migração real.
+4. Conferir clientes, orçamentos, pedidos e pagamentos na tela.
+5. As **funções da equipe do artifact não dão acesso a ninguém** aqui (eram contas Claude). Cada pessoa recebe um link novo em Configuração → Equipe → Novo acesso.
+
+Os dados restaurados em homologação são dados reais de clientes: depois do ensaio, decidir se ficam (homologação vira produção) ou se o banco é recriado.
+
+### Produção
+
+Só com aprovação do proprietário: banco próprio (ou promoção da homologação), migração real, novo endereço e aviso no artifact antigo.
 
 ## Backup e recuperação
 

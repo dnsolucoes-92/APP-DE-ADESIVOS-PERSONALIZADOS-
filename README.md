@@ -8,6 +8,8 @@ Sistema de orçamento, venda e gestão de serviços de instalação de adesivos 
 Hoje o app roda publicado como Claude Artifact:
 https://claude.ai/artifact/JFUTxxrm8cbuxAyCddQoPR
 
+Versão Cloudflare em homologação (sem dados de clientes): https://dn-adesivos-hml.dn-grafica.workers.dev
+
 > **Estado do repositório:** fonte recuperada do artifact (versão `1796427845-f9e0`) e evoluída; versão publicada atual: `1796507189-09ab`, com fidelidade byte a byte comprovada. Os arquivos-fonte e os testes originais não foram preservados; a suíte de testes atual foi reconstruída. Veja `docs/AUDITORIA.md`.
 
 ## Estrutura
@@ -52,6 +54,7 @@ O app não tem dependências de execução nem variáveis de ambiente (ver `.env
 | `npm run test:e2e` | Testes no Chromium |
 | `npm run build:cf` / `npm run cf:dev` | Monta e sobe localmente a versão Cloudflare (ver `docs/BACKEND.md`) |
 | `npm run test:cf` | App real contra o Worker e o banco D1 locais |
+| `node scripts/cf-verificar.mjs --url <endereço>` | Conferência pós-publicação no endereço real |
 | `npm run check` | Tudo acima |
 
 ## Como alterar e publicar
