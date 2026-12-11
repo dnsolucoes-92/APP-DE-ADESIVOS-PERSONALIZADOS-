@@ -10,6 +10,8 @@
 - No orçamento saem da frente "Enviar para análise" (para quem já pode enviar ao cliente) e "Cliente analisando". O fluxo continua com essas transições; só não ocupam botão.
 - Nada mudou no cálculo, no código DN1 nem no servidor.
 - Testes: 59 núcleo, 27 navegador (2 novos: pagamento na hora com aviso na mensagem; Painel com pendências), 19 Cloudflare.
+- **Revisão antes de publicar:** a mensagem guarda o valor do pagamento que o cliente abriu, mesmo se ele mudar o pedido depois; selo "Pix ou cartão" só com pagamento configurado; Painel só aponta para telas que a função pode abrir; link do cliente no computador ocupava só 600 px encostado à esquerda (defeito antigo, corrigido e coberto por teste).
+- **Publicado com autorização do proprietário:** homologação (versão `0cb31447`) e produção (versão `e9a0d0cd`), conferência 8 de 8 nas duas. No endereço real: fluxo novo sem erro de página, perfurado 100 x 50 cm = R$ 95,00, sinal R$ 47,50 com link da InfinitePay já preenchido (não foi aberto nenhum pagamento nem enviado pedido).
 
 ## 2026-12-06: decisões I-05 e M-03 do proprietário
 - **Deslocamento embutido** no preço: o cliente vê só o valor final; a lista de regiões não mostra valor; a proposta distribui o deslocamento nos itens.
