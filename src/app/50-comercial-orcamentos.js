@@ -256,7 +256,16 @@ var Commerce = (function () {
     var showCost = S.can('cost.view');
     var trans = Workflow.listTransitions('quote', q.status).map(function (t) {
       return { t: t, res: Workflow.evaluate('quote', q, t.to, S.state.role) };
-    }).filter(function (x) { return Rbac.can(S.state.role, x.t.permission); });
+    }).filter(function (x) { return Rbac.can(S.state.role, x.t.permission); })
+      /* Menos botão na frente de quem tem pressa: quem pode enviar direto
+       * ao cliente não precisa de "Enviar para análise", e "Cliente
+       * analisando" é só um passo intermediário que ninguém marcava. As
+       * transições continuam existindo no fluxo (workflow.js). */
+      .filter(function (x) {
+        if (x.t.to === 'pending_review' && S.can('quote.send')) return false;
+        if (q.status === 'sent' && x.t.to === 'pending_approval') return false;
+        return true;
+      });
 
     return h`
       <button class="btn btn-s btn-ghost" style="margin-bottom:14px" data-nav="quotes">${icon('back', 14)}Orçamentos</button>

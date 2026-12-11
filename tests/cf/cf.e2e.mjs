@@ -64,7 +64,7 @@ async function montarNoPublico(nome, fone) {
   await p.selectOption('#cli-zona', 'diadema');
   await p.fill('#cli-data', await p.getAttribute('#cli-data', 'min'));
   await p.dispatchEvent('#cli-data', 'change');
-  for (let i = 0; i < 8 && !/Quase lá/.test(await p.locator('.cli-h1').innerText()); i++) await p.click('[data-cli="proximo"]');
+  for (let i = 0; i < 8 && !/orçamento/.test(await p.locator('.cli-h1').innerText()); i++) await p.click('[data-cli="proximo"]');
   await p.fill('#cli-nome', nome);
   await p.dispatchEvent('#cli-nome', 'input');
   const f = p.locator('#cli-fone');
@@ -150,7 +150,7 @@ test('fluxo completo: pedido do site importado pelo gestor vira cliente e orçam
   await pub.page.selectOption('#cli-zona', 'diadema');
   await pub.page.fill('#cli-data', await pub.page.getAttribute('#cli-data', 'min'));
   await pub.page.dispatchEvent('#cli-data', 'change');
-  for (let i = 0; i < 8 && !/Quase lá/.test(await pub.page.locator('.cli-h1').innerText()); i++) await pub.page.click('[data-cli="proximo"]');
+  for (let i = 0; i < 8 && !/orçamento/.test(await pub.page.locator('.cli-h1').innerText()); i++) await pub.page.click('[data-cli="proximo"]');
   await pub.page.fill('#cli-nome', 'Joana Teste');
   await pub.page.dispatchEvent('#cli-nome', 'input');
   const fone = pub.page.locator('#cli-fone');

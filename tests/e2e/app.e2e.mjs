@@ -69,7 +69,7 @@ test('público: fluxo completo do perfurado 100x50 cm em Diadema — deslocament
   assert.match(await page.locator('body').innerText(), /abatida do serviço/);
   assert.ok(await semRolagemHorizontal(page), 'rolagem horizontal no celular');
 
-  await avancarAte(page, /Quase lá/);
+  await avancarAte(page, /orçamento/);
   await page.fill('#cli-nome', '<img src=x onerror="window.__xss=1">Ana');
   await page.dispatchEvent('#cli-nome', 'input');
   const href = await page.getAttribute('[data-cli-enviar]', 'href');
@@ -119,7 +119,7 @@ test('gestor: com banco disponível abre a gestão como proprietário, sem aviso
   assert.equal(await page.evaluate(() => Store.state.persistent), true);
   const body = await page.locator('body').innerText();
   assert.doesNotMatch(body, /Sem persistência/);
-  for (const item of ['Orçamentos', 'Pedidos', 'Produção', 'Configuração']) assert.match(body, new RegExp(item));
+  for (const item of ['Orçamentos', 'Pedidos', 'Instalações', 'Configuração']) assert.match(body, new RegExp(item));
   assert.deepEqual(erros, []);
   await ctx.close();
 });
@@ -344,7 +344,7 @@ test('público: sinal arredonda para cima, igual à trava de produção (correç
   await page.selectOption('#cli-zona', 'diadema');
   await page.fill('#cli-data', await page.getAttribute('#cli-data', 'min'));
   await page.dispatchEvent('#cli-data', 'change');
-  await avancarAte(page, /Quase lá/, 8);
+  await avancarAte(page, /orçamento/, 8);
   const sinal = page.locator('a[href*="infinitepay"]', { hasText: 'Pagar sinal' });
   assert.match(await sinal.innerText(), /R\$ 57,12/);
   assert.match(await sinal.getAttribute('href'), /\/teste\/57,12$/);
@@ -389,6 +389,32 @@ test('gestor: o Painel mostra o link para clientes, com copiar e WhatsApp', asyn
   await ctx.close();
 });
 
+test('gestor: o Painel diz o que fazer agora, com dois números e o resto recolhido', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedGestor() }), viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  assert.match(await page.locator('.dash-oi').innerText(), /Nada pendente agora/);
+  // um orçamento com item, ainda em rascunho, vira "pronto para enviar"
+  await page.evaluate(async () => {
+    const p = Store.state.products.find((x) => x.basis === 'fixed' && x.status !== 'archived') || Store.state.products[0];
+    const r = Store.activeRule();
+    const pr = Pricing.price({ service: p, rule: r, config: {}, quantity: 1 });
+    const it = Commerce.buildItem(p, r, {}, 1, pr, null, 0, null);
+    await Commerce.addItemToQuote(it, true);
+    location.hash = '#/dash'; App.render();
+  });
+  const pend = page.locator('[data-pendencias]');
+  await pend.waitFor();
+  assert.match(await pend.innerText(), /1\s*orçamento pronto para enviar/);
+  await pend.locator('button', { hasText: 'pronto para enviar' }).click();
+  await page.waitForFunction(() => location.hash.startsWith('#/quotes'));
+  await page.evaluate(() => { location.hash = '#/dash'; });
+  await page.locator('.kpi', { hasText: 'A receber' }).waitFor();
+  assert.equal(await page.locator('.dash-mais').getAttribute('open'), null, 'os indicadores detalhados começam recolhidos');
+  assert.ok(await semRolagemHorizontal(page));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
 /* ---------------- decisões do proprietário de 2026-12-06 (I-05 e M-03) ---------------- */
 function tabelaDecidida(t) {
   t.travel.defaultMode = 'embedded';
@@ -406,7 +432,7 @@ async function ateLocalPerfurado(page) {
   await page.dispatchEvent('#cli-data', 'change');
 }
 async function codigoDoEnvio(page) {
-  await avancarAte(page, /Quase lá/);
+  await avancarAte(page, /orçamento/);
   await page.fill('#cli-nome', 'Ana');
   await page.dispatchEvent('#cli-nome', 'input');
   const texto = decodeURIComponent((await page.getAttribute('[data-cli-enviar]', 'href')).split('?text=')[1]);
@@ -448,6 +474,44 @@ test('público: visita técnica pedida é cobrada à parte, não abatida, e vai 
   assert.equal(partes.length, 15);
   assert.equal(partes[13], '1');
   assert.equal(partes[8], '12000', 'o total do código inclui a visita');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('público: escolher o serviço já avança; quantidade no +/−; preço definido paga na hora e a mensagem avisa', async () => {
+  const { page, ctx, erros } = await abrirComTabela((t) => { tabelaDecidida(t); t.infiniteTag = 'teste'; });
+  await ctx.route('https://pay.infinitepay.io/**', (r) => r.fulfill({ status: 200, contentType: 'text/html', body: 'pagamento' }));
+  await page.locator('[data-cli="servico"]', { hasText: 'Adesivo perfurado' }).first().click();
+  assert.match(await page.locator('.cli-h1').innerText(), /tamanho/, 'um toque no serviço leva direto às medidas');
+  await page.fill('[data-cli-campo="larguraCm"]', '100');
+  await page.fill('[data-cli-campo="alturaCm"]', '50');
+  assert.equal(await page.locator('.cli-prev').isVisible(), true, 'prévia da peça aparece com as medidas');
+  const v1 = await page.locator('.cli-rod-v b').innerText();
+  await page.click('[data-cli="qtd-mais"]');
+  await page.click('[data-cli="qtd-mais"]');
+  assert.equal(await page.inputValue('[data-cli-campo="qtd"]'), '3');
+  assert.notEqual(await page.locator('.cli-rod-v b').innerText(), v1, 'o valor reage à quantidade');
+  await page.click('[data-cli="qtd-menos"]');
+  await page.click('[data-cli="qtd-menos"]');
+  await page.click('[data-cli="qtd-menos"]');
+  assert.equal(await page.inputValue('[data-cli-campo="qtd"]'), '1', 'não desce de 1');
+  await avancarAte(page, /Onde e quando/);
+  await page.selectOption('#cli-zona', 'diadema');
+  await page.fill('#cli-data', await page.getAttribute('#cli-data', 'min'));
+  await page.dispatchEvent('#cli-data', 'change');
+  await avancarAte(page, /orçamento/);
+  assert.match(await page.locator('.cli-h1').innerText(), /está pronto/);
+  const sinal = page.locator('[data-cli="pagou"][data-tipo="sinal"]');
+  assert.match(await sinal.innerText(), /Pagar sinal de R\$ 45,00/);   // 50% de 90
+  assert.match(await sinal.getAttribute('href'), /\/teste\/45,00$/);
+  const [aba] = await Promise.all([page.waitForEvent('popup'), sinal.click()]);
+  await aba.close();
+  assert.match(await page.locator('.cli-pagou').innerText(), /Pagamento do sinal aberto/);
+  await page.fill('#cli-nome', 'Ana');
+  await page.dispatchEvent('#cli-nome', 'input');
+  const texto = decodeURIComponent((await page.getAttribute('[data-cli-enviar]', 'href')).split('?text=')[1]);
+  assert.match(texto, /Pagamento: abri o link para pagar o sinal \(R\$ 45,00\)\. Confira o recebimento\./);
+  assert.ok(await semRolagemHorizontal(page));
   assert.deepEqual(erros, []);
   await ctx.close();
 });

@@ -23,10 +23,11 @@
     larguraCm: '', alturaCm: '', qtd: 1,
     zonaId: null, data: '', nome: '', fone: '', obs: '',
     visita: false,   // visita técnica opcional, pedida pelo cliente
+    pagou: null,     // 'sinal' | 'total': o cliente abriu o link de pagamento
     enviado: false
   };
 
-  var PASSOS = ['Serviço', 'Medidas', 'Material', 'Local e data', 'Resumo', 'Enviar'];
+  var PASSOS = ['Serviço', 'Medidas', 'Material', 'Local e data', 'Seu preço'];
 
   /* ---------------------------------------------------------------- */
   /* carga                                                            */
@@ -233,6 +234,10 @@
     if (p && p.totalGeralCents != null) {
       L.push((p.estimativa ? 'Valor estimado: ' : 'Valor: ') + D.formatBRL(p.totalGeralCents));
       if (p.estimativa) L.push('(sujeito à conferência da medida no local)');
+      if (est.pagou && !p.estimativa) {
+        var pg = valoresPagamento(p);
+        L.push('Pagamento: abri o link para pagar o ' + (est.pagou === 'total' ? 'total (' + D.formatBRL(pg.total) + ')' : 'sinal (' + D.formatBRL(pg.sinal) + ')') + '. Confira o recebimento.');
+      }
     }
     L.push('');
     L.push('Meu nome: ' + (est.nome || '—'));
@@ -253,11 +258,13 @@
   function temMedidas() { var s = servico(); return !!s && s.basis === 'area'; }
   function temMaterial() { return materiais().length > 1; }
 
+  /* Resumo, dados e pagamento ficam numa tela só (passo 5): eram duas, e
+   * o cliente que já viu o preço não precisa de mais um "Continuar". */
   function passosValidos() {
     var p = [1];
     if (temMedidas()) p.push(2);
     if (temMaterial()) p.push(3);
-    p.push(4, 5, 6);
+    p.push(4, 5);
     return p;
   }
 
@@ -289,7 +296,6 @@
     if (est.passo === 2) return cmParaMm(est.larguraCm) > 0 && cmParaMm(est.alturaCm) > 0;
     if (est.passo === 3) return !!est.modeloId;
     if (est.passo === 4) return !!est.zonaId && !!est.data;
-    if (est.passo === 5) return true;
     return false;
   }
 
@@ -299,6 +305,68 @@
     _carregada: function () { return !!TAB; }, _erro: function () { return ERRO; },
     _tab: function () { return TAB; }
   };
+
+  /* ---------------------------------------------------------------- */
+  /* ilustrações                                                       */
+  /* ---------------------------------------------------------------- */
+  /* Desenhos próprios, em SVG dentro do código: nenhuma imagem de banco,
+   * nenhum arquivo a mais para baixar, e funcionam sem internet boa. A
+   * escolha é pela palavra no nome do serviço; o que não casa com nada
+   * ganha o adesivo genérico. Fotos reais dos trabalhos são a evolução
+   * natural (precisam de armazenamento de arquivos no servidor). */
+  var ARTE = {
+    carro: '<svg viewBox="0 0 96 64" aria-hidden="true"><rect x="0" y="0" width="96" height="64" rx="14" fill="#e0e7ff"/>'
+      + '<path d="M14 42h68v-6c0-3-2-5-5-6l-9-2-8-9c-2-2-4-3-7-3H38c-3 0-5 1-7 3l-8 9-5 1c-3 1-4 3-4 6z" fill="#1d4ed8"/>'
+      + '<path d="M33 27l6-7h9v7zM52 27v-7h4c2 0 3 1 4 2l5 5z" fill="#bfdbfe"/>'
+      + '<path d="M52 21h4l7 6H52z" fill="#dc2626" opacity=".85"/>'
+      + '<circle cx="28" cy="43" r="7" fill="#0b0f19"/><circle cx="28" cy="43" r="3" fill="#c7d2fe"/>'
+      + '<circle cx="68" cy="43" r="7" fill="#0b0f19"/><circle cx="68" cy="43" r="3" fill="#c7d2fe"/></svg>',
+    vitrine: '<svg viewBox="0 0 96 64" aria-hidden="true"><rect x="0" y="0" width="96" height="64" rx="14" fill="#fee2e2"/>'
+      + '<rect x="14" y="12" width="68" height="8" rx="2" fill="#dc2626"/>'
+      + '<rect x="16" y="20" width="64" height="34" fill="#fff"/>'
+      + '<rect x="19" y="23" width="28" height="28" fill="#1d4ed8"/><rect x="49" y="23" width="28" height="28" fill="#93c5fd"/>'
+      + '<g fill="#fff" opacity=".55"><circle cx="24" cy="28" r="1.4"/><circle cx="30" cy="28" r="1.4"/><circle cx="36" cy="28" r="1.4"/><circle cx="42" cy="28" r="1.4"/>'
+      + '<circle cx="24" cy="34" r="1.4"/><circle cx="30" cy="34" r="1.4"/><circle cx="36" cy="34" r="1.4"/><circle cx="42" cy="34" r="1.4"/>'
+      + '<circle cx="24" cy="40" r="1.4"/><circle cx="30" cy="40" r="1.4"/><circle cx="36" cy="40" r="1.4"/><circle cx="42" cy="40" r="1.4"/>'
+      + '<circle cx="24" cy="46" r="1.4"/><circle cx="30" cy="46" r="1.4"/><circle cx="36" cy="46" r="1.4"/><circle cx="42" cy="46" r="1.4"/></g>'
+      + '<rect x="14" y="54" width="68" height="3" rx="1.5" fill="#0b0f19"/></svg>',
+    parede: '<svg viewBox="0 0 96 64" aria-hidden="true"><rect x="0" y="0" width="96" height="64" rx="14" fill="#fef3c7"/>'
+      + '<rect x="12" y="10" width="44" height="44" rx="3" fill="#fff"/>'
+      + '<path d="M12 22l11-8 11 8 11-8 11 8M12 36l11-8 11 8 11-8 11 8M12 50l11-8 11 8 11-8 11 8" stroke="#1d4ed8" stroke-width="2.4" fill="none"/>'
+      + '<rect x="60" y="14" width="24" height="10" rx="4" fill="#dc2626"/><path d="M72 24v8h-6v18" stroke="#0b0f19" stroke-width="3" fill="none" stroke-linecap="round"/></svg>',
+    fachada: '<svg viewBox="0 0 96 64" aria-hidden="true"><rect x="0" y="0" width="96" height="64" rx="14" fill="#dcfce7"/>'
+      + '<rect x="18" y="16" width="60" height="40" fill="#fff"/><rect x="14" y="10" width="68" height="12" rx="2" fill="#1d4ed8"/>'
+      + '<rect x="22" y="13" width="30" height="6" rx="1" fill="#fff"/><rect x="56" y="13" width="18" height="6" rx="1" fill="#dc2626"/>'
+      + '<rect x="24" y="28" width="20" height="28" fill="#93c5fd"/><rect x="50" y="28" width="22" height="14" fill="#93c5fd"/></svg>',
+    geladeira: '<svg viewBox="0 0 96 64" aria-hidden="true"><rect x="0" y="0" width="96" height="64" rx="14" fill="#e0f2fe"/>'
+      + '<rect x="34" y="6" width="28" height="52" rx="4" fill="#1d4ed8"/><path d="M34 24h28" stroke="#e0f2fe" stroke-width="2"/>'
+      + '<rect x="38" y="12" width="2.5" height="8" rx="1" fill="#fff"/><rect x="38" y="28" width="2.5" height="10" rx="1" fill="#fff"/>'
+      + '<circle cx="54" cy="42" r="6" fill="#dc2626"/></svg>',
+    adesivo: '<svg viewBox="0 0 96 64" aria-hidden="true"><rect x="0" y="0" width="96" height="64" rx="14" fill="#ede9fe"/>'
+      + '<path d="M28 10h40v28L54 52H28z" fill="#1d4ed8"/><path d="M68 38H58c-2 0-4 2-4 4v10z" fill="#c7d2fe"/>'
+      + '<path d="M40 24l4 4 9-9" stroke="#fff" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+      + '<circle cx="76" cy="16" r="4" fill="#dc2626"/><circle cx="20" cy="48" r="3" fill="#dc2626" opacity=".6"/></svg>'
+  };
+
+  function arteDo(nome) {
+    var n = String(nome || '').toLowerCase();
+    if (/carro|ve[ií]culo|automot|moto|caminh|frota|traseir|para-?brisa/.test(n)) return ARTE.carro;
+    if (/perfurad|vitrine|vidro|janela|one ?way/.test(n)) return ARTE.vitrine;
+    if (/parede|papel|muro/.test(n)) return ARTE.parede;
+    if (/fachada|letreiro|placa|lona|banner/.test(n)) return ARTE.fachada;
+    if (/geladeira|eletro|m[oó]vel|envelopa/.test(n)) return ARTE.geladeira;
+    return ARTE.adesivo;
+  }
+
+  /* amostra de cor do material: só uma pista visual do acabamento */
+  function amostra(nome) {
+    var n = String(nome || '').toLowerCase();
+    if (/perfurad/.test(n)) return 'perf';
+    if (/transpar|cristal/.test(n)) return 'transp';
+    if (/fosc|jateado/.test(n)) return 'fosco';
+    if (/brilh|gloss/.test(n)) return 'brilho';
+    return 'padrao';
+  }
 
   /* ---------------------------------------------------------------- */
   /* telas                                                             */
@@ -312,21 +380,22 @@
 
   function cabecalho() {
     var vs = passosValidos(), i = vs.indexOf(est.passo);
-    var pct = Math.round(((i + 1) / vs.length) * 100);
     /* Quantos passos existem só se sabe depois de escolher o serviço: um
-     * de preço fechado não pede medida. Anunciar "4 passos" e virar
-     * "5 passos" na tela seguinte parece defeito, então antes da escolha
-     * o total não é anunciado. */
+     * de preço fechado não pede medida. Antes da escolha o total não é
+     * anunciado, para não "mudar" de 4 para 5 na tela seguinte. */
     var sabeTotal = !!est.servicoId;
+    var s = servico();
     return h`<header class="cli-top">
       <div class="cli-top-in">
-        <img src="assets/simbolo.webp" alt="" class="cli-logo">
+        <span class="cli-logo-b"><img src="assets/simbolo.webp" alt="" class="cli-logo"></span>
         <div class="cli-top-t">
           <b>${TAB ? TAB.org.name : 'Orçamento'}</b>
-          <small>Orçamento na hora, sem compromisso</small>
+          <small>${s && est.passo > 1 ? s.name : 'Orçamento na hora, sem compromisso'}</small>
         </div>
       </div>
-      <div class="cli-barra"><i style="width:${pct}%"></i></div>
+      <div class="cli-trilha" aria-hidden="true">
+        ${vs.map(function (n, k) { return h`<i class="${k < i ? 'ok' : k === i ? 'at' : ''}"></i>`; })}
+      </div>
       <div class="cli-passo">Passo ${i + 1}${sabeTotal ? ' de ' + vs.length : ''} · ${PASSOS[est.passo - 1]}</div>
     </header>`;
   }
@@ -337,7 +406,7 @@
     var vs = passosValidos(), i = vs.indexOf(est.passo);
     var p = calcular();
     var mostraValor = p && p.priceTotalCents !== null && est.passo >= 2 && est.passo < 5;
-    return h`<div class="cli-rodape">
+    return h`<div class="cli-rodape ${semAvancar ? 'cli-rodape-solto' : ''}">
       <div class="cli-rod-v" ${mostraValor ? '' : 'hidden'}>
         <span>${p && p.estimativa ? 'Estimativa' : 'Valor'}</span>
         <b>${mostraValor ? D.formatBRL(p.totalGeralCents != null ? p.totalGeralCents : p.priceTotalCents) : ''}</b>
@@ -350,6 +419,7 @@
     </div>`;
   }
 
+  var passoPintado = null;
   function tela() {
     if (ERRO) {
       return h`<div class="cli-wrap"><div class="cli-corpo">
@@ -364,15 +434,18 @@
       return h`<div class="cli-wrap"><div class="cli-corpo" style="text-align:center;padding-top:60px">
         <span class="spin"></span><p class="cli-sub">Carregando…</p></div></div>`;
     }
+    /* a animação de entrada só roda quando o passo muda; repintar o mesmo
+     * passo (escolher a região, marcar a visita) não pisca a tela */
+    var anima = est.passo !== passoPintado;
+    passoPintado = est.passo;
     return h`<div class="cli-wrap">
       ${cabecalho()}
-      <div class="cli-corpo">
+      <div class="cli-corpo ${anima ? 'cli-anim' : ''}" data-passo="${est.passo}">
         ${est.passo === 1 ? p1() : ''}
         ${est.passo === 2 ? p2() : ''}
         ${est.passo === 3 ? p3() : ''}
         ${est.passo === 4 ? p4() : ''}
         ${est.passo === 5 ? p5() : ''}
-        ${est.passo === 6 ? p6() : ''}
       </div>
       <div class="cli-saida">
         <a href="#gestor" onclick="setTimeout(function(){location.reload()},0)">Sou da equipe ${TAB.org.name}</a>
@@ -380,25 +453,38 @@
     </div>`;
   }
 
-  /* passo 1 — serviço */
+  /* passo 1 — serviço. Um toque escolhe e já leva ao passo seguinte. */
   function p1() {
-    return h`<h1 class="cli-h1">O que você precisa?</h1>
-      <p class="cli-sub">Escolha o serviço. Dá para mudar depois.</p>
-      <div class="cli-opts">
+    return h`<section class="cli-hero">
+        <div class="cli-hero-t">
+          <span class="cli-hero-k">Adesivo com instalação</span>
+          <p>Monte seu orçamento em 1 minuto. Você vê o preço na hora.</p>
+        </div>
+        <ul class="cli-selos">
+          <li>Preço na hora</li><li>Sem cadastro</li><li>Pix ou cartão</li>
+        </ul>
+      </section>
+      <h1 class="cli-h1">O que você precisa?</h1>
+      <p class="cli-sub">Toque no serviço.</p>
+      <div class="cli-opts cli-servicos">
         ${TAB.services.map(function (s) {
           var sel = est.servicoId === s.id;
           var preco = s.basis === 'fixed'
             ? D.formatBRL(s.priceCents) + ' · preço fechado'
-            : 'material a partir de ' + D.formatBRL(menorM2(s)) + '/m²'
+            : 'a partir de ' + D.formatBRL(menorM2(s)) + '/m²'
               + (s.priceCents > 0 ? ' + ' + D.formatBRL(s.priceCents) + ' de instalação' : '');
-          return h`<button class="cli-opt ${sel ? 'sel' : ''}" data-cli="servico" data-id="${s.id}">
-            <div class="cli-opt-t">${s.name}</div>
-            ${s.description ? h`<div class="cli-opt-d">${s.description}</div>` : ''}
-            <div class="cli-opt-p">${preco}</div>
+          return h`<button class="cli-opt cli-svc ${sel ? 'sel' : ''}" data-cli="servico" data-id="${s.id}">
+            <span class="cli-svc-a">${UI.raw(arteDo(s.name))}</span>
+            <span class="cli-svc-c">
+              <span class="cli-opt-t">${s.name}</span>
+              ${s.description ? h`<span class="cli-opt-d">${s.description}</span>` : ''}
+              <span class="cli-opt-p">${preco}</span>
+            </span>
+            <span class="cli-svc-ir" aria-hidden="true">›</span>
           </button>`;
         })}
       </div>
-      ${rodape()}`;
+      ${est.servicoId ? rodape() : ''}`;
   }
 
   function menorM2(s) {
@@ -410,27 +496,46 @@
     return menor || 0;
   }
 
+  /* Prévia da peça: retângulo na proporção digitada. Ajuda a pegar a
+   * troca de largura por altura e o zero a mais, os dois erros mais
+   * comuns de quem mede com pressa. */
+  function previa() {
+    var l = cmParaMm(est.larguraCm), a = cmParaMm(est.alturaCm);
+    if (!(l > 0 && a > 0)) return { w: 0, hh: 0, area: '' };
+    var max = 150, r = l / a;
+    var w = r >= 1 ? max : Math.max(28, Math.round(max * r));
+    var hh = r >= 1 ? Math.max(28, Math.round(max / r)) : max;
+    return { w: w, hh: hh, area: D.mm2ToM2Text(l * a) };
+  }
+
   /* passo 2 — medidas */
   function p2() {
+    var pv = previa();
     var mm = cmParaMm(est.larguraCm) * cmParaMm(est.alturaCm);
     return h`<h1 class="cli-h1">Qual o tamanho?</h1>
-      <p class="cli-sub">Meça o espaço onde o adesivo vai. Em centímetros. Se não tiver certeza,
-        coloque o mais próximo que conseguir — a medida final a gente confere no local.</p>
+      <p class="cli-sub">Em centímetros, no ponto mais largo e mais alto. A medida final a gente confere na instalação.</p>
       <div class="cli-med">
-        <label>Largura
+        <label>Largura ↔
           <div class="cli-inp"><input type="number" inputmode="decimal" min="1" step="1"
             value="${est.larguraCm}" data-cli-campo="larguraCm" data-foco placeholder="0"><span>cm</span></div>
         </label>
-        <label>Altura
+        <label>Altura ↕
           <div class="cli-inp"><input type="number" inputmode="decimal" min="1" step="1"
             value="${est.alturaCm}" data-cli-campo="alturaCm" placeholder="0"><span>cm</span></div>
         </label>
       </div>
-      <div class="cli-area" ${mm > 0 ? '' : 'hidden'}>Área: <b>${mm > 0 ? D.mm2ToM2Text(mm) : ''}</b></div>
-      <label class="cli-qtd">Quantas peças iguais?
-        <div class="cli-inp"><input type="number" inputmode="numeric" min="1" step="1"
-          value="${est.qtd}" data-cli-campo="qtd"></div>
-      </label>
+      <div class="cli-prev" ${pv.w ? '' : 'hidden'}>
+        <div class="cli-prev-box" style="width:${pv.w}px;height:${pv.hh}px"></div>
+        <div class="cli-area" ${mm > 0 ? '' : 'hidden'}>Área: <b>${mm > 0 ? D.mm2ToM2Text(mm) : ''}</b></div>
+      </div>
+      <div class="cli-qtd">
+        <span class="cli-qtd-l">Quantas peças iguais?</span>
+        <div class="cli-step">
+          <button type="button" class="cli-step-b" data-cli="qtd-menos" aria-label="Uma peça a menos">−</button>
+          <input type="number" inputmode="numeric" min="1" step="1" value="${est.qtd}" data-cli-campo="qtd" aria-label="Quantidade de peças">
+          <button type="button" class="cli-step-b" data-cli="qtd-mais" aria-label="Uma peça a mais">+</button>
+        </div>
+      </div>
       ${rodape()}`;
   }
 
@@ -440,10 +545,13 @@
       <p class="cli-sub">Cada um tem um acabamento e um preço.</p>
       <div class="cli-opts">
         ${materiais().map(function (m) {
-          return h`<button class="cli-opt ${est.modeloId === m.id ? 'sel' : ''}" data-cli="material" data-id="${m.id}">
-            <div class="cli-opt-t">${m.name}</div>
-            ${m.note ? h`<div class="cli-opt-d">${m.note}</div>` : ''}
-            <div class="cli-opt-p">${D.formatBRL(m.priceM2Cents)} por m²</div>
+          return h`<button class="cli-opt cli-mat ${est.modeloId === m.id ? 'sel' : ''}" data-cli="material" data-id="${m.id}">
+            <span class="cli-amostra cli-am-${amostra(m.name)}" aria-hidden="true"></span>
+            <span class="cli-svc-c">
+              <span class="cli-opt-t">${m.name}</span>
+              ${m.note ? h`<span class="cli-opt-d">${m.note}</span>` : ''}
+              <span class="cli-opt-p">${D.formatBRL(m.priceM2Cents)} por m²</span>
+            </span>
           </button>`;
         })}
       </div>
@@ -458,8 +566,7 @@
     var obrig = !!(s && s.requiresVisit);
     var vOn = obrig || est.visita;
     return h`<h1 class="cli-h1">Onde e quando?</h1>
-      <p class="cli-sub">${embutido ? 'A região serve para planejar a ida até você.' : 'A região define o deslocamento.'}
-        A data mais próxima é daqui a ${dias} dias, que é o tempo de produzir o seu adesivo.</p>
+      <p class="cli-sub">A data mais próxima é daqui a ${dias} dias: é o tempo de produzir o seu adesivo.</p>
       <div class="cli-campo">
         <label for="cli-zona">Região da instalação</label>
         <select id="cli-zona" data-cli-campo="zonaId">
@@ -471,24 +578,27 @@
         </select>
       </div>
       <div class="cli-campo">
-        <label for="cli-data">Data pretendida para a instalação</label>
+        <label for="cli-data">Data que você quer a instalação</label>
         <input type="date" id="cli-data" min="${dataMinima()}" value="${est.data}" data-cli-campo="data">
       </div>
       ${visitaOferecida() || obrig ? h`<div class="cli-campo">
-        <button type="button" class="cli-opt ${vOn ? 'sel' : ''}" data-cli="visita" aria-pressed="${vOn ? 'true' : 'false'}"
+        <button type="button" class="cli-opt cli-visita ${vOn ? 'sel' : ''}" data-cli="visita" aria-pressed="${vOn ? 'true' : 'false'}"
           ${obrig ? UI.raw('aria-disabled="true"') : ''}>
-          <div class="cli-opt-t">${vOn ? '✓ ' : ''}Quero uma visita técnica antes</div>
-          <div class="cli-opt-d">${obrig ? 'Este serviço precisa da visita para conferir a medida e a superfície.'
-            : 'Opcional. A gente vai até o local conferir a medida e a superfície e combina o dia com você.'}</div>
-          ${TAB.visit.valueCents > 0 ? h`<div class="cli-opt-p">${D.formatBRL(TAB.visit.valueCents) + (TAB.visit.deductible ? ', abatida do serviço quando você fechar' : ', cobrada à parte')}</div>` : ''}
+          <span class="cli-chk" aria-hidden="true">${vOn ? '✓' : ''}</span>
+          <span class="cli-svc-c">
+            <span class="cli-opt-t">Quero uma visita técnica antes</span>
+            <span class="cli-opt-d">${obrig ? 'Este serviço precisa da visita para conferir a medida e a superfície.'
+              : 'Opcional. A gente confere a medida e a superfície no local e combina o dia com você.'}</span>
+            ${TAB.visit.valueCents > 0 ? h`<span class="cli-opt-p">${D.formatBRL(TAB.visit.valueCents) + (TAB.visit.deductible ? ', abatida do serviço quando você fechar' : ', cobrada à parte')}</span>` : ''}
+          </span>
         </button>
       </div>` : ''}
-      <div class="cli-campo">
-        <label for="cli-obs">Quer contar algo sobre o serviço? (opcional)</label>
-        <textarea id="cli-obs" rows="3" data-cli-campo="obs"
-          placeholder="Ex.: é vitrine de loja, fica no 2º andar, tem adesivo velho para tirar">${est.obs}</textarea>
-      </div>
-      ${rodape('Ver o valor')}`;
+      <details class="cli-mais" ${est.obs ? 'open' : ''}>
+        <summary>Quer contar algo sobre o local? (opcional)</summary>
+        <textarea id="cli-obs" rows="3" data-cli-campo="obs" aria-label="Observação sobre o serviço"
+          placeholder="Ex.: vitrine de loja, 2º andar, tem adesivo velho para tirar">${est.obs}</textarea>
+      </details>
+      ${rodape('Ver o meu preço')}`;
   }
 
   /* Detalhe curto da linha única: o que o cliente precisa conferir é a
@@ -503,20 +613,36 @@
     return partes.join(' · ');
   }
 
-  /* passo 5 — resumo */
+  /* valores de pagamento — o sinal arredonda para CIMA, como a trava de
+   * produção (workflow.js): pagando exatamente o sinal mostrado, a
+   * produção libera (Auditoria M-01) */
+  function valoresPagamento(p) {
+    var total = p && p.totalGeralCents != null ? p.totalGeralCents : 0;
+    var sinal = total ? D.ceilDiv(total * TAB.policy.depositBps, 10000) : 0;
+    return {
+      total: total, sinal: sinal,
+      linkSinal: Publico.linkPagamento(TAB.infiniteTag, sinal),
+      linkTotal: Publico.linkPagamento(TAB.infiniteTag, total)
+    };
+  }
+
+  /* passo 5 — o preço, quem é o cliente, pagar e enviar */
   function p5() {
     var s = servico(), p = calcular(), z = zona();
     if (!p || p.priceTotalCents === null) {
       return h`<h1 class="cli-h1">Faltou alguma coisa</h1>
-        <p class="cli-sub">Não consegui calcular com o que foi preenchido.</p>
-        ${rodape()}`;
+        <p class="cli-sub">Não consegui calcular com o que foi preenchido. Volte e confira as medidas.</p>
+        ${rodape(null, true)}`;
     }
-    return h`<h1 class="cli-h1">${p.estimativa ? 'Seu orçamento estimado' : 'Seu orçamento'}</h1>
-      ${p.estimativa ? h`<div class="cli-nota">
-        <b>Isto é uma estimativa.</b> ${p.comVisita
-          ? (s.requiresVisit ? 'Este serviço precisa de visita técnica para conferir a medida e a superfície.' : 'Você pediu a visita técnica para conferir a medida e a superfície.') + ' O valor final sai depois dessa visita.'
-          : 'O deslocamento da sua região ainda é a combinar.'}
-      </div>` : ''}
+    var pg = valoresPagamento(p);
+    var podePagar = !p.estimativa && !!(pg.linkSinal || pg.linkTotal);
+    var pronto = (est.nome || '').trim().length >= 2;
+    var mat = est.modeloId && TAB.models[est.modeloId] && TAB.models[est.modeloId].name !== s.name ? TAB.models[est.modeloId].name : null;
+    var resumo = [mat, s.basis === 'area' ? est.larguraCm + ' x ' + est.alturaCm + ' cm' : null,
+      z ? z.name : null, est.data ? UI.dateBR(est.data) : null].filter(Boolean).join(' · ');
+
+    return h`<h1 class="cli-h1">${p.estimativa ? 'Seu orçamento estimado' : 'Seu orçamento está pronto'}</h1>
+      <p class="cli-sub">${resumo}</p>
 
       <div class="cli-conta">
         <div class="cli-linha">
@@ -532,87 +658,69 @@
           <div><span>Visita técnica</span></div>
           <b>${D.formatBRL(p.visitaCents)}</b></div>` : ''}
         <div class="cli-linha cli-total">
-          <div><span>${p.estimativa ? 'Total estimado' : 'Total'}</span></div>
+          <div><span>${p.estimativa ? 'Total estimado' : 'Total'}</span>
+            <small>Válido por ${TAB.policy.validityDays} dias</small></div>
           <b>${D.formatBRL(p.totalGeralCents)}</b></div>
       </div>
+
+      ${p.estimativa ? h`<div class="cli-nota">
+        <b>Isto é uma estimativa.</b> ${p.comVisita
+          ? (s.requiresVisit ? 'Este serviço precisa de visita técnica para conferir a medida e a superfície.' : 'Você pediu a visita técnica para conferir a medida e a superfície.') + ' O valor final sai depois dessa visita.'
+          : 'O deslocamento da sua região ainda é a combinar.'}
+      </div>` : ''}
 
       ${p.visitaCents > 0 && p.visitaAbatida ? h`<p class="cli-val">
         A visita técnica custa ${D.formatBRL(p.visitaCents)} e é <b>abatida do serviço</b> quando você fechar.
         Por isso ela não está somada acima.</p>` : ''}
 
-      <div class="cli-resumo">
-        <div><span>Serviço</span><b>${s.name}</b></div>
-        ${est.modeloId && TAB.models[est.modeloId] && TAB.models[est.modeloId].name !== s.name
-          ? h`<div><span>Material</span><b>${TAB.models[est.modeloId].name}</b></div>` : ''}
-        ${s.basis === 'area' ? h`<div><span>Medida</span><b>${est.larguraCm} x ${est.alturaCm} cm</b></div>` : ''}
-        ${parseInt(est.qtd, 10) > 1 ? h`<div><span>Quantidade</span><b>${est.qtd} peças</b></div>` : ''}
-        ${est.data ? h`<div><span>Data pretendida</span><b>${UI.dateBR(est.data)}</b></div>` : ''}
-      </div>
-
       ${s.requiresArtwork ? h`<div class="cli-nota cli-nota-i">
-        <b>A arte.</b> Você manda a arte pelo WhatsApp junto com o pedido, no passo seguinte.
-        Aceita PDF, PNG, JPG ou o arquivo aberto do seu designer.
+        <b>A arte.</b> Mande pelo WhatsApp junto com o pedido: PDF, PNG, JPG ou o arquivo do seu designer.
       </div>` : ''}
 
-      <p class="cli-val">Validade deste orçamento: ${TAB.policy.validityDays} dias.</p>
-      ${rodape('Enviar meu pedido')}`;
-  }
+      <section class="cli-bloco">
+        <h2 class="cli-h2">Para quem é o orçamento?</h2>
+        <div class="cli-campo">
+          <label for="cli-nome">Seu nome</label>
+          <input type="text" id="cli-nome" value="${est.nome}" data-cli-campo="nome"
+            autocomplete="name" placeholder="Como posso te chamar">
+        </div>
+        <div class="cli-campo">
+          <label for="cli-fone">Seu WhatsApp (opcional)</label>
+          <input type="tel" id="cli-fone" value="${est.fone}" data-cli-campo="fone"
+            autocomplete="tel" inputmode="tel" placeholder="(11) 90000-0000">
+        </div>
+      </section>
 
-  /* passo 6 — dados e envio */
-  function p6() {
-    var p = calcular();
-    var total = p && p.totalGeralCents != null ? p.totalGeralCents : 0;
-    /* Arredonda para CIMA, como a trava de produção (workflow.js): pagando
-     * exatamente o sinal mostrado, a produção libera (Auditoria M-01). */
-    var sinal = total ? D.ceilDiv(total * TAB.policy.depositBps, 10000) : 0;
-    /* o valor vai dentro do endereço: o cliente não digita nada */
-    var linkSinal = Publico.linkPagamento(TAB.infiniteTag, sinal);
-    var linkTotal = Publico.linkPagamento(TAB.infiniteTag, total);
-    var temPag = !!(linkSinal || linkTotal);
-    var pronto = (est.nome || '').trim().length >= 2;
-
-    return h`<h1 class="cli-h1">Quase lá</h1>
-      <p class="cli-sub">Só preciso saber quem é você. O pedido vai pelo WhatsApp já montado,
-        com tudo que você escolheu.</p>
-
-      <div class="cli-campo">
-        <label for="cli-nome">Seu nome</label>
-        <input type="text" id="cli-nome" value="${est.nome}" data-cli-campo="nome" data-foco
-          autocomplete="name" placeholder="Como posso te chamar">
-      </div>
-      <div class="cli-campo">
-        <label for="cli-fone">Seu WhatsApp (opcional)</label>
-        <input type="tel" id="cli-fone" value="${est.fone}" data-cli-campo="fone"
-          autocomplete="tel" inputmode="tel" placeholder="(11) 90000-0000">
-      </div>
-
-      <a class="cli-btn cli-btn-p cli-blk ${pronto ? '' : 'off'}" data-cli-enviar
-        ${pronto ? UI.raw('href="' + UI.esc(linkWhats()) + '"') : ''}
-        target="_blank" rel="noopener">Enviar pedido pelo WhatsApp</a>
-
-      <button class="cli-btn cli-btn-s cli-blk" data-cli="copiar" style="margin-top:10px">Copiar o pedido em texto</button>
-
-      ${p && p.fechado && temPag ? h`
-        <div class="cli-pag">
-          <h2>Quer já deixar pago?</h2>
-          <p>O valor está fechado neste serviço. Pagando o sinal, sua data fica reservada.
-            Pix ou cartão em até 12x.</p>
-          ${linkSinal ? h`<a class="cli-btn cli-btn-p cli-blk" href="${linkSinal}" target="_blank" rel="noopener">
-            Pagar sinal de ${D.formatBRL(sinal)}</a>` : ''}
-          ${linkTotal ? h`<a class="cli-btn cli-btn-s cli-blk" href="${linkTotal}" target="_blank" rel="noopener"
-            style="margin-top:8px">Pagar o total de ${D.formatBRL(total)}</a>` : ''}
-          <p class="cli-tec">O valor já vai preenchido. Depois de pagar, mande o pedido pelo WhatsApp
-            também — é assim que a gente reserva a sua data.</p>
-        </div>` : ''}
-
-      ${p && !p.fechado ? h`<div class="cli-nota">
+      ${podePagar ? h`<section class="cli-pag">
+        <h2 class="cli-h2">Quer garantir a data agora?</h2>
+        <p>Pague o sinal e sua data fica reservada. Pix ou cartão em até 12x, o valor já vai preenchido.
+          ${s.basis === 'area' ? 'Se a medida conferida na instalação for diferente, a gente acerta a diferença.' : ''}</p>
+        ${pg.linkSinal ? h`<a class="cli-btn cli-btn-pay cli-blk" href="${pg.linkSinal}" target="_blank" rel="noopener" data-cli="pagou" data-tipo="sinal">
+          Pagar sinal de ${D.formatBRL(pg.sinal)}</a>` : ''}
+        ${pg.linkTotal ? h`<a class="cli-btn cli-btn-s cli-blk" href="${pg.linkTotal}" target="_blank" rel="noopener" data-cli="pagou" data-tipo="total"
+          style="margin-top:8px">Pagar o total de ${D.formatBRL(pg.total)}</a>` : ''}
+        <div class="cli-pagou" ${est.pagou ? '' : 'hidden'}>${est.pagou ? msgPagou() : ''}</div>
+      </section>` : h`<div class="cli-nota cli-nota-i">
         <b>Pagamento depois da confirmação.</b> Como o valor ainda depende
-        ${p.comVisita ? 'da visita técnica' : p.deslocamentoCombinar ? 'do deslocamento a combinar' : 'da conferência da medida'},
-        a cobrança vem quando o valor estiver fechado. ${TAB.policy.paymentNote}
-      </div>` : ''}
+        ${p.comVisita ? 'da visita técnica' : p.deslocamentoCombinar ? 'do deslocamento a combinar' : 'da confirmação da equipe'},
+        a cobrança vem quando ele estiver fechado. ${TAB.policy.paymentNote}
+      </div>`}
+
+      <a class="cli-btn cli-btn-w cli-blk ${pronto ? '' : 'off'}" data-cli-enviar
+        ${pronto ? UI.raw('href="' + UI.esc(linkWhats()) + '"') : ''}
+        target="_blank" rel="noopener">${UI.raw(ICONE_WHATS)}Enviar pedido pelo WhatsApp</a>
+      <p class="cli-envio-d">A mensagem já vai montada com tudo que você escolheu.</p>
+
+      <button class="cli-link" data-cli="copiar">Copiar o pedido em texto</button>
 
       ${rodape(null, true)}`;
   }
+
+  function msgPagou() {
+    return '✓ Pagamento do ' + (est.pagou === 'total' ? 'total' : 'sinal') + ' aberto. Depois de pagar, envie o pedido pelo WhatsApp: a mensagem avisa que você pagou.';
+  }
+
+  var ICONE_WHATS = '<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm0 18.2c-1.5 0-3-.4-4.3-1.2l-.3-.2-3 .8.8-2.9-.2-.3A8.2 8.2 0 1 1 12 20.2zm4.5-6.1c-.2-.1-1.5-.7-1.7-.8-.2-.1-.4-.1-.6.1l-.8 1c-.1.2-.3.2-.5.1a6.7 6.7 0 0 1-3.3-2.9c-.3-.4.2-.4.7-1.3.1-.2 0-.3 0-.4l-.8-1.8c-.2-.5-.4-.4-.6-.4h-.5c-.2 0-.4.1-.7.3-.2.3-.9.9-.9 2.2s.9 2.5 1 2.7c.1.2 1.8 2.8 4.4 3.9 1.6.7 2.3.8 3.1.6.5-.1 1.5-.6 1.7-1.2.2-.6.2-1.1.2-1.2-.1-.1-.3-.2-.6-.3z"/></svg>';
 
   /* ---------------------------------------------------------------- */
   /* eventos                                                           */
@@ -634,15 +742,32 @@
       est.servicoId = el.getAttribute('data-id');
       var ms = materiais();
       est.modeloId = ms.length === 1 ? ms[0].id : (ms.some(function (m) { return m.id === est.modeloId; }) ? est.modeloId : null);
-      render();
+      /* escolher já é a resposta: avança sem pedir "Continuar" */
+      proximo();
     } else if (acao === 'material') {
       est.modeloId = el.getAttribute('data-id');
-      render();
+      proximo();
     } else if (acao === 'visita') {
       var sv = servico();
       if (sv && sv.requiresVisit) return;
       est.visita = !est.visita;
       render();
+    } else if (acao === 'qtd-menos' || acao === 'qtd-mais') {
+      var q = parseInt(est.qtd, 10);
+      if (!Number.isInteger(q) || q < 1) q = 1;
+      q = acao === 'qtd-mais' ? Math.min(q + 1, 999) : Math.max(q - 1, 1);
+      est.qtd = String(q);
+      var campoQtd = document.querySelector('[data-cli-campo="qtd"]');
+      if (campoQtd) campoQtd.value = est.qtd;
+      atualizarAoVivo();
+    } else if (acao === 'pagou') {
+      /* Só registra que o cliente ABRIU o pagamento (o link segue o
+       * caminho normal, em outra aba). A mensagem de WhatsApp diz isso
+       * com essas palavras: quem confirma o recebimento é a equipe. */
+      est.pagou = el.getAttribute('data-tipo') === 'total' ? 'total' : 'sinal';
+      var aviso = document.querySelector('.cli-pagou');
+      if (aviso) { aviso.hidden = false; aviso.textContent = msgPagou(); }
+      atualizarAoVivo();
     } else if (acao === 'proximo') {
       proximo();
     } else if (acao === 'voltar') {
@@ -669,6 +794,7 @@
 
   /* Repinta só o que depende do que foi digitado. Repintar a tela inteira
    * roubaria o cursor do campo no meio da digitação. */
+  var ultimoValor = null;
   function atualizarAoVivo() {
     var p = calcular();
 
@@ -677,16 +803,28 @@
       var mostra = p && p.priceTotalCents !== null && est.passo >= 2 && est.passo < 5;
       valor.hidden = !mostra;
       if (mostra) {
+        var v = p.totalGeralCents != null ? p.totalGeralCents : p.priceTotalCents;
         valor.innerHTML = UI.render(h`<span>${p.estimativa ? 'Estimativa' : 'Valor'}</span>
-          <b>${D.formatBRL(p.totalGeralCents != null ? p.totalGeralCents : p.priceTotalCents)}</b>`);
+          <b>${D.formatBRL(v)}</b>`);
+        /* o número "pula" quando muda: o cliente vê a conta reagindo */
+        if (ultimoValor !== null && ultimoValor !== v) {
+          var b = valor.querySelector('b');
+          if (b) b.classList.add('cli-pula');
+        }
+        ultimoValor = v;
       }
     }
 
     var area = document.querySelector('.cli-area');
-    if (area) {
+    var prev = document.querySelector('.cli-prev');
+    if (area && prev) {
       var mm = cmParaMm(est.larguraCm) * cmParaMm(est.alturaCm);
+      var pv = previa();
+      prev.hidden = !pv.w;
       area.hidden = mm <= 0;
       if (mm > 0) area.innerHTML = UI.render(h`Área: <b>${D.mm2ToM2Text(mm)}</b>`);
+      var box = prev.querySelector('.cli-prev-box');
+      if (box && pv.w) { box.style.width = pv.w + 'px'; box.style.height = pv.hh + 'px'; }
     }
 
     var btn = document.querySelector('[data-cli="proximo"]');

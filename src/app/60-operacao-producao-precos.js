@@ -20,13 +20,13 @@ var Ops = (function () {
     });
 
     if (!orders.length && !waiting.length) {
-      return h`<div class="sec-h"><div><h1>Produção</h1><p>fila de trabalho</p></div></div>
+      return h`<div class="sec-h"><div><h1>Instalações</h1><p>o que está agendado e em andamento</p></div></div>
         <div class="card">${UI.empty('factory', 'Fila vazia',
           'Pedido aparece aqui quando o orçamento é convertido e o pagamento acordado é registrado.')}</div>`;
     }
 
     return h`
-      <div class="sec-h"><div><h1>Produção</h1>
+      <div class="sec-h"><div><h1>Instalações</h1>
         <p>${orders.length} na fila${late.length ? ' · ' + late.length + ' atrasado' + (late.length === 1 ? '' : 's') : ''}</p></div></div>
 
       ${late.length ? h`<div class="sec">${UI.note('bad',

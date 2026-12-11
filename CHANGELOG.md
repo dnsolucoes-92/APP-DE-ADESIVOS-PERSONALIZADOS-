@@ -1,5 +1,16 @@
 # Histórico de mudanças
 
+## 2026-12-11: link do cliente com cor e movimento; Painel enxuto
+- **Link do cliente:** topo colorido com trilha de passos; abertura com selos ("Preço na hora", "Sem cadastro", "Pix ou cartão"); cartões de serviço com ilustração própria em SVG (carro, vitrine, parede, fachada, geladeira, adesivo), escolhida pelo nome do serviço; entrada animada a cada passo e valor que "pula" quando muda (desligado para quem pede menos movimento no aparelho).
+- Um toque no serviço (e no material) já avança. Medidas com prévia da peça na proporção digitada e quantidade no − / +. A observação fica recolhida.
+- **Resumo e envio viraram uma tela só** ("Seu orçamento está pronto"): total grande, nome e WhatsApp, pagamento e botão verde do WhatsApp. Eram 6 passos, agora são até 5 (3 para serviço de preço fechado).
+- **Pagar na hora:** os botões de sinal e total aparecem sempre que o preço está definido (sem visita e com deslocamento definido), inclusive em serviço por m², com o aviso de que a diferença de medida é acertada na instalação. Quando o cliente abre o pagamento, a mensagem do WhatsApp diz "abri o link para pagar o sinal… Confira o recebimento". Quem confirma o recebimento continua sendo a equipe.
+- **Painel:** "Bom dia" e a lista do que precisa de você (atrasadas, pedidos do site, pedidos para confirmar, orçamentos prontos para enviar, esperando pagamento, instalações para agendar, esperando o cliente), cada linha leva à tela certa. Só dois números: "A receber" e "Recebido no mês". Próximas instalações. O resto (orçado, aprovado, conversão, recentes) fica em "Mais números", recolhido.
+- "Produção" passa a se chamar **Instalações** no menu e no título.
+- No orçamento saem da frente "Enviar para análise" (para quem já pode enviar ao cliente) e "Cliente analisando". O fluxo continua com essas transições; só não ocupam botão.
+- Nada mudou no cálculo, no código DN1 nem no servidor.
+- Testes: 59 núcleo, 27 navegador (2 novos: pagamento na hora com aviso na mensagem; Painel com pendências), 19 Cloudflare.
+
 ## 2026-12-06: decisões I-05 e M-03 do proprietário
 - **Deslocamento embutido** no preço: o cliente vê só o valor final; a lista de regiões não mostra valor; a proposta distribui o deslocamento nos itens.
 - **Margem (I-05):** impostos e taxa também sobre deslocamento e visita cobrados; o valor da tabela conta como custo (margem deixa de sair otimista).

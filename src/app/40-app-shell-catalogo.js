@@ -14,7 +14,7 @@ var App = (function () {
     { id: 'dash', label: 'Painel', icon: 'dash', perm: null },
     { id: 'quotes', label: 'Orçamentos', icon: 'quote', perm: 'quote.read' },
     { id: 'orders', label: 'Pedidos', icon: 'order', perm: 'order.read' },
-    { id: 'production', label: 'Produção', icon: 'factory', perm: 'production.read' },
+    { id: 'production', label: 'Instalações', icon: 'factory', perm: 'production.read' },
     { id: 'catalog', label: 'Serviços', icon: 'catalog', perm: 'product.read' },
     { id: 'customers', label: 'Clientes', icon: 'users', perm: 'customer.read' },
     { id: 'settings', label: 'Configuração', icon: 'cog', perm: 'product.manage' },
@@ -109,7 +109,7 @@ var App = (function () {
     if (el && handlers[el.getAttribute('data-submit')]) { e.preventDefault(); handlers[el.getAttribute('data-submit')](el, e); }
   }
 
-  var TITLES = { dash: 'Painel', catalog: 'Serviços', quotes: 'Orçamentos', orders: 'Pedidos', production: 'Produção', customers: 'Clientes', settings: 'Configuração', audit: 'Auditoria' };
+  var TITLES = { dash: 'Painel', catalog: 'Serviços', quotes: 'Orçamentos', orders: 'Pedidos', production: 'Instalações', customers: 'Clientes', settings: 'Configuração', audit: 'Auditoria' };
 
   function render() {
     route = parseHash();
@@ -203,6 +203,45 @@ var App = (function () {
     };
   }
 
+  /* O que precisa de uma ação do dono hoje. Cada linha leva para onde a
+   * ação acontece. Vazio quer dizer "nada pendente", e isso também é
+   * informação: o Painel diz com uma frase em vez de oito zeros. */
+  function pendencias() {
+    var q = S.state.quotes, o = S.state.orders, today = UI.todayIso();
+    var conta = function (lista, sts) { return lista.filter(function (x) { return sts.indexOf(x.status) >= 0; }); };
+    var site = window.dnPedidosSite && S.can('quote.create') ? window.dnPedidosSite.lista().length : 0;
+    var paraEnviar = conta(q, ['draft', 'pending_review']).filter(function (x) { return (x.items || []).length > 0; });
+    var semResposta = conta(q, ['sent', 'pending_approval']);
+    var confirmar = conta(o, ['pending_confirmation']);
+    var pagar = conta(o, ['pending_payment']);
+    var agendar = conta(o, ['pending_production']);
+    var atrasados = o.filter(function (x) {
+      return x.promisedDate && ['delivered', 'cancelled'].indexOf(x.status) < 0 && String(x.promisedDate) < String(today);
+    });
+    var L = [];
+    var add = function (n, tom, texto, acao, alvo) { if (n) L.push({ n: n, tom: tom, texto: texto, acao: acao, alvo: alvo }); };
+    add(atrasados.length, 'bad', atrasados.length === 1 ? 'instalação atrasada' : 'instalações atrasadas', 'nav', 'production');
+    add(site, 'brand', site === 1 ? 'pedido do site para montar' : 'pedidos do site para montar', 'act', 'dash-pedidos-site');
+    add(confirmar.length, 'warn', confirmar.length === 1 ? 'pedido para confirmar' : 'pedidos para confirmar', 'nav', 'orders');
+    add(paraEnviar.length, 'warn', paraEnviar.length === 1 ? 'orçamento pronto para enviar' : 'orçamentos prontos para enviar', 'nav', 'quotes');
+    add(pagar.length, 'info', pagar.length === 1 ? 'pedido esperando pagamento' : 'pedidos esperando pagamento', 'nav', 'orders');
+    add(agendar.length, 'info', agendar.length === 1 ? 'instalação para agendar' : 'instalações para agendar', 'nav', 'production');
+    add(semResposta.length, 'neutral', semResposta.length === 1 ? 'orçamento esperando o cliente' : 'orçamentos esperando o cliente', 'nav', 'quotes');
+    return L;
+  }
+
+  function recebidoNoMes() {
+    var mes = UI.todayIso().slice(0, 7);
+    return S.state.payments.reduce(function (s, p) {
+      return s + (String(p.at || '').slice(0, 7) === mes && Number.isInteger(p.amountCents) ? p.amountCents : 0);
+    }, 0);
+  }
+
+  function saudacao() {
+    var hr = new Date().getHours();
+    return hr < 12 ? 'Bom dia' : hr < 18 ? 'Boa tarde' : 'Boa noite';
+  }
+
   function viewDash() {
     var k = kpis();
     var seeMoney = S.can('report.view');
@@ -227,66 +266,73 @@ var App = (function () {
         </div>`)}</div>`;
     }
 
+    var pend = pendencias();
     return h`
-      ${Ops.cardMudouEndereco ? Ops.cardMudouEndereco() : ''}${Ops.cardLinkCliente ? Ops.cardLinkCliente() : ''}
-      ${seeMoney ? h`
+      ${Ops.cardMudouEndereco ? Ops.cardMudouEndereco() : ''}
+      <section class="sec dash-oi">
+        <h1>${saudacao()}</h1>
+        <p>${pend.length ? 'Isto precisa de você:' : 'Nada pendente agora.'}</p>
+      </section>
+
+      ${pend.length ? h`<section class="sec"><div class="todo" data-pendencias>
+        ${pend.map(function (t) {
+          return h`<button type="button" class="todo-i todo-${t.tom}" ${t.acao === 'nav' ? UI.raw('data-nav="' + t.alvo + '"') : UI.raw('data-act="' + t.alvo + '"')}>
+            <span class="todo-n">${t.n}</span><span class="todo-t">${t.texto}</span>${icon('chev', 15)}
+          </button>`;
+        })}
+      </div></section>` : ''}
+
+      ${seeMoney ? h`<section class="sec"><div class="grid g2">
+        <div class="kpi"><div class="l">A receber</div><div class="v">${f(k.openCents)}</div>
+          <div class="d">saldo dos pedidos ativos</div></div>
+        <div class="kpi ac"><div class="l">Recebido no mês</div><div class="v">${f(recebidoNoMes())}</div>
+          <div class="d">pagamentos registrados</div></div>
+      </div></section>` : ''}
+
       <section class="sec">
-        <div class="sec-h"><div><h1>Resultado</h1>
-          <p>Cada número é de uma categoria diferente. Não somamos orçado com recebido.</p></div></div>
-        <div class="grid g4">
+        <div class="sec-h"><h2>Próximas instalações</h2>
+          <button class="btn btn-s btn-ghost" data-nav="orders">Ver pedidos ${icon('chev', 13)}</button></div>
+        ${o.length ? h`<div class="list">${o.map(function (ord) { return Commerce.orderRow(ord); })}</div>`
+          : h`<div class="card">${UI.empty('order', 'Nenhuma instalação marcada', 'Orçamento aprovado vira pedido e aparece aqui.')}</div>`}
+      </section>
+
+      ${Ops.cardLinkCliente ? Ops.cardLinkCliente() : ''}
+
+      <details class="sec dash-mais">
+        <summary>Mais números e orçamentos recentes</summary>
+        ${seeMoney ? h`<div class="grid g4" style="margin-top:12px">
           <div class="kpi"><div class="l">Orçado</div><div class="v">${f(k.quotedCents)}</div>
             <div class="d">${k.quotedCount} orçamento${k.quotedCount === 1 ? '' : 's'} emitido${k.quotedCount === 1 ? '' : 's'}. Proposta, não venda.</div></div>
           <div class="kpi"><div class="l">Aprovado</div><div class="v">${f(k.approvedCents)}</div>
-            <div class="d">${k.approvedCount} aprovado${k.approvedCount === 1 ? '' : 's'} pelo cliente. Ainda não é dinheiro na conta.</div></div>
-          <div class="kpi ac"><div class="l">Recebido</div><div class="v">${f(k.receivedCents)}</div>
-            <div class="d">Pagamentos efetivamente registrados.</div></div>
-          <div class="kpi"><div class="l">A receber</div><div class="v">${f(k.openCents)}</div>
-            <div class="d">Saldo de pedidos ativos ainda em aberto.</div></div>
-        </div>
-      </section>` : ''}
-
-      <section class="sec">
-        <div class="grid g4">
+            <div class="d">${k.approvedCount} aprovado${k.approvedCount === 1 ? '' : 's'} pelo cliente.</div></div>
+          <div class="kpi"><div class="l">Recebido (total)</div><div class="v">${f(k.receivedCents)}</div>
+            <div class="d">Todos os pagamentos registrados.</div></div>
           <div class="kpi"><div class="l">Conversão</div><div class="v">${k.conversion === null ? '—' : k.conversion + '%'}</div>
             <div class="d">Aprovados sobre emitidos.</div></div>
-          <div class="kpi"><div class="l">Em produção</div><div class="v">${k.producing}</div>
-            <div class="d">Pedidos liberados e em andamento.</div></div>
-          <div class="kpi ${k.late ? 'ac' : ''}" ${k.late ? UI.raw('style="border-color:var(--accent-line);background:linear-gradient(180deg,var(--accent-soft),var(--surface) 70%)"') : ''}>
-            <div class="l">Atrasados</div><div class="v" ${k.late ? UI.raw('style="color:var(--accent)"') : ''}>${k.late}</div>
+        </div>` : ''}
+        <div class="grid g4" style="margin-top:12px">
+          <div class="kpi"><div class="l">Em andamento</div><div class="v">${k.producing}</div>
+            <div class="d">Instalações liberadas.</div></div>
+          <div class="kpi"><div class="l">Atrasados</div><div class="v">${k.late}</div>
             <div class="d">Prazo prometido já venceu.</div></div>
           <div class="kpi"><div class="l">Pedidos ativos</div><div class="v">${k.orderCount}</div>
             <div class="d">Tudo que não foi cancelado.</div></div>
         </div>
-      </section>
-
-      ${k.late ? h`<section class="sec">${UI.note('bad',
-        h`${k.late} pedido${k.late === 1 ? '' : 's'} com prazo vencido: ${k.lateList.slice(0, 3).map(function (x) { return x.number; }).join(', ')}${k.late > 3 ? ' e outros' : ''}.`,
-        'Prazo estourado')}</section>` : ''}
-
-      <div class="grid" style="grid-template-columns:1fr;gap:24px">
-        <section class="sec" style="margin:0">
-          <div class="sec-h"><h2>Pedidos por prazo</h2>
-            <button class="btn btn-s btn-ghost" data-nav="orders">Ver todos ${icon('chev', 13)}</button></div>
-          ${o.length ? h`<div class="list">${o.map(function (ord) { return Commerce.orderRow(ord); })}</div>`
-            : h`<div class="card">${UI.empty('order', 'Nenhum pedido ativo', 'Orçamento aprovado vira pedido e aparece aqui.')}</div>`}
-        </section>
-
-        <section class="sec" style="margin:0">
-          <div class="sec-h"><h2>Orçamentos recentes</h2>
-            <button class="btn btn-s btn-ghost" data-nav="quotes">Ver todos ${icon('chev', 13)}</button></div>
-          ${q.length ? h`<div class="list">${q.map(function (qt) { return Commerce.quoteRow(qt); })}</div>`
-            : h`<div class="card">${UI.empty('quote', 'Nenhum orçamento', 'Abra o catálogo, configure um produto e gere o primeiro.',
-              h`<button class="btn btn-p" data-nav="catalog">Abrir catálogo</button>`)}</div>`}
-        </section>
-
-        ${top.length ? h`<section class="sec" style="margin:0">
-          <div class="sec-h"><h2>Mais pedidos</h2></div>
+        <div class="sec-h" style="margin-top:18px"><h2>Orçamentos recentes</h2>
+          <button class="btn btn-s btn-ghost" data-nav="quotes">Ver todos ${icon('chev', 13)}</button></div>
+        ${q.length ? h`<div class="list">${q.map(function (qt) { return Commerce.quoteRow(qt); })}</div>`
+          : h`<div class="card">${UI.empty('quote', 'Nenhum orçamento', 'Abra os serviços, configure um e gere o primeiro.',
+            h`<button class="btn btn-p" data-nav="catalog">Abrir serviços</button>`)}</div>`}
+        ${top.length ? h`<div class="sec-h" style="margin-top:18px"><h2>Mais pedidos</h2></div>
           <div class="card card-p"><table class="brk">
             ${top.map(function (t) { return h`<tr><td>${t.name}</td><td>${t.n}x</td></tr>`; })}
-          </table></div>
-        </section>` : ''}
-      </div>`;
+          </table></div>` : ''}
+      </details>`;
   }
+  on('dash-pedidos-site', function () {
+    var b = document.querySelector('[data-ps-abrir]');
+    if (b) b.click();
+  });
   on('goto-products', function () { go('settings', 'products'); });
   on('goto-pricing', function () { go('settings', 'pricing'); });
 

@@ -191,7 +191,15 @@
       lista = lista.filter(function (x) { return x.id !== p.id; });
       toast('Pedido descartado.');
     } catch (e) { toast('Não consegui descartar: ' + e.message, 'bad'); }
-    desenharPainel();
+    desenharPainel(); repintarPainel();
+  }
+
+  /* O Painel lista "pedidos do site para montar": repinta quando o
+   * número muda. Só no Painel, que não tem campo de digitação para
+   * perder no meio. */
+  function repintarPainel() {
+    var hs = location.hash;
+    if ((hs === '' || hs === '#' || hs === '#/' || hs.indexOf('#/dash') === 0) && window.App && window.App.render) window.App.render();
   }
 
   function atualizar() {
@@ -201,6 +209,7 @@
       lista = Array.isArray(l) ? l : [];
       if (lista.length > antes && antes > 0) toast('Chegou pedido novo pelo site.');
       desenharPainel();
+      if (lista.length !== antes) repintarPainel();
     }).catch(function () { /* sem acesso ou fora do ar: tenta na próxima */ });
   }
 

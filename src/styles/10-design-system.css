@@ -309,3 +309,24 @@ fieldset{border:0;margin:0;padding:0}
 .cob-l>div:first-child{flex:1;min-width:120px}
 .cob-v{font-size:16px;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
 .cob-b{display:flex;gap:7px;flex:none}
+
+/* ---- Painel: o que precisa de você hoje ---- */
+.dash-oi h1{font-size:24px;font-weight:800;letter-spacing:-.02em}
+.dash-oi p{color:var(--ink-2);font-size:14px;margin-top:2px}
+.todo{display:flex;flex-direction:column;gap:8px}
+.todo-i{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:var(--surface);
+  border:1px solid var(--line);border-left:4px solid var(--ink-4);border-radius:var(--r);padding:12px 14px;
+  font:inherit;color:var(--ink);cursor:pointer;box-shadow:var(--sh-1);min-height:52px}
+.todo-i:hover{box-shadow:var(--sh-2)}
+.todo-i svg{flex:none;color:var(--ink-4)}
+.todo-n{flex:none;min-width:30px;height:30px;padding:0 8px;border-radius:999px;display:grid;place-items:center;
+  font-weight:800;font-size:14px;background:var(--line-2);color:var(--ink-2);font-variant-numeric:tabular-nums}
+.todo-t{flex:1;font-size:14.5px;font-weight:600}
+.todo-bad{border-left-color:var(--bad)} .todo-bad .todo-n{background:var(--bad-soft);color:var(--bad)}
+.todo-brand{border-left-color:var(--brand)} .todo-brand .todo-n{background:var(--brand-soft);color:var(--brand-ink)}
+.todo-warn{border-left-color:var(--warn)} .todo-warn .todo-n{background:var(--warn-soft);color:var(--warn)}
+.todo-info{border-left-color:var(--info)} .todo-info .todo-n{background:var(--info-soft);color:var(--info)}
+.dash-mais>summary{cursor:pointer;font-size:13.5px;font-weight:650;color:var(--brand);padding:8px 0;list-style:none}
+.dash-mais>summary::-webkit-details-marker{display:none}
+.dash-mais>summary::before{content:"+ "}
+.dash-mais[open]>summary::before{content:"− "}
