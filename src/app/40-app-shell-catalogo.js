@@ -219,7 +219,12 @@ var App = (function () {
       return x.promisedDate && ['delivered', 'cancelled'].indexOf(x.status) < 0 && String(x.promisedDate) < String(today);
     });
     var L = [];
-    var add = function (n, tom, texto, acao, alvo) { if (n) L.push({ n: n, tom: tom, texto: texto, acao: acao, alvo: alvo }); };
+    /* só aponta para tela que a função da pessoa pode abrir */
+    var PERM = { quotes: 'quote.read', orders: 'order.read', production: 'production.read' };
+    var add = function (n, tom, texto, acao, alvo) {
+      if (!n || (acao === 'nav' && PERM[alvo] && !S.can(PERM[alvo]))) return;
+      L.push({ n: n, tom: tom, texto: texto, acao: acao, alvo: alvo });
+    };
     add(atrasados.length, 'bad', atrasados.length === 1 ? 'instalação atrasada' : 'instalações atrasadas', 'nav', 'production');
     add(site, 'brand', site === 1 ? 'pedido do site para montar' : 'pedidos do site para montar', 'act', 'dash-pedidos-site');
     add(confirmar.length, 'warn', confirmar.length === 1 ? 'pedido para confirmar' : 'pedidos para confirmar', 'nav', 'orders');

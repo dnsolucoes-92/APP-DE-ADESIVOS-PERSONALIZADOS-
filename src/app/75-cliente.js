@@ -24,6 +24,7 @@
     zonaId: null, data: '', nome: '', fone: '', obs: '',
     visita: false,   // visita técnica opcional, pedida pelo cliente
     pagou: null,     // 'sinal' | 'total': o cliente abriu o link de pagamento
+    pagouCents: 0,   // o valor do link que ele abriu (não o recalculado depois)
     enviado: false
   };
 
@@ -234,9 +235,11 @@
     if (p && p.totalGeralCents != null) {
       L.push((p.estimativa ? 'Valor estimado: ' : 'Valor: ') + D.formatBRL(p.totalGeralCents));
       if (p.estimativa) L.push('(sujeito à conferência da medida no local)');
-      if (est.pagou && !p.estimativa) {
-        var pg = valoresPagamento(p);
-        L.push('Pagamento: abri o link para pagar o ' + (est.pagou === 'total' ? 'total (' + D.formatBRL(pg.total) + ')' : 'sinal (' + D.formatBRL(pg.sinal) + ')') + '. Confira o recebimento.');
+      /* o valor é o do link que o cliente abriu: se ele voltou e mudou a
+       * medida depois, a mensagem não pode fingir que pagou o valor novo */
+      if (est.pagou && est.pagouCents > 0) {
+        L.push('Pagamento: abri o link para pagar o ' + est.pagou + ' (' + D.formatBRL(est.pagouCents) + '). Confira o recebimento.');
+        if (p.totalGeralCents != null && est.pagou === 'total' && est.pagouCents !== p.totalGeralCents) L.push('(depois disso mudei o pedido: o total agora é ' + D.formatBRL(p.totalGeralCents) + ')');
       }
     }
     L.push('');
@@ -461,7 +464,7 @@
           <p>Monte seu orçamento em 1 minuto. Você vê o preço na hora.</p>
         </div>
         <ul class="cli-selos">
-          <li>Preço na hora</li><li>Sem cadastro</li><li>Pix ou cartão</li>
+          <li>Preço na hora</li><li>Sem cadastro</li>${TAB.infiniteTag ? h`<li>Pix ou cartão</li>` : ''}
         </ul>
       </section>
       <h1 class="cli-h1">O que você precisa?</h1>
@@ -765,6 +768,8 @@
        * caminho normal, em outra aba). A mensagem de WhatsApp diz isso
        * com essas palavras: quem confirma o recebimento é a equipe. */
       est.pagou = el.getAttribute('data-tipo') === 'total' ? 'total' : 'sinal';
+      var pgv = valoresPagamento(calcular());
+      est.pagouCents = est.pagou === 'total' ? pgv.total : pgv.sinal;
       var aviso = document.querySelector('.cli-pagou');
       if (aviso) { aviso.hidden = false; aviso.textContent = msgPagou(); }
       atualizarAoVivo();

@@ -41,6 +41,9 @@ test('público: sem a plataforma, abre o orçamentador com os serviços do arqui
   const nomes = await page.locator('[data-cli="servico"]').allInnerTexts();
   assert.equal(nomes.length, 3);
   assert.ok(nomes.some((t) => t.includes('Adesivo perfurado')));
+  // no computador o link ocupa a largura toda (antes encolhia e ficava encostado à esquerda)
+  await page.setViewportSize({ width: 1280, height: 800 });
+  assert.ok(await page.evaluate(() => document.querySelector('.cli-wrap').getBoundingClientRect().width >= window.innerWidth - 20));
   assert.deepEqual(erros, []);
   await ctx.close();
 });
@@ -511,6 +514,14 @@ test('público: escolher o serviço já avança; quantidade no +/−; preço def
   await page.dispatchEvent('#cli-nome', 'input');
   const texto = decodeURIComponent((await page.getAttribute('[data-cli-enviar]', 'href')).split('?text=')[1]);
   assert.match(texto, /Pagamento: abri o link para pagar o sinal \(R\$ 45,00\)\. Confira o recebimento\./);
+  // voltou e aumentou a medida depois de abrir o pagamento: a mensagem mantém o valor que ele abriu
+  await page.click('[data-cli="voltar"]');
+  await page.click('[data-cli="voltar"]');
+  await page.fill('[data-cli-campo="larguraCm"]', '200');
+  await avancarAte(page, /orçamento/);
+  const depois = decodeURIComponent((await page.getAttribute('[data-cli-enviar]', 'href')).split('?text=')[1]);
+  assert.match(depois, /pagar o sinal \(R\$ 45,00\)/);
+  assert.doesNotMatch(depois, /Valor: R\$ 90,00/, 'o total novo é outro');
   assert.ok(await semRolagemHorizontal(page));
   assert.deepEqual(erros, []);
   await ctx.close();
