@@ -418,6 +418,109 @@ test('gestor: o Painel diz o que fazer agora, com dois números e o resto recolh
   await ctx.close();
 });
 
+/* ---------------- 2026-12-11: fotos reais, lembrete, caminho curto do pedido ---------------- */
+test('público: cada serviço mostra uma foto real e a faixa de trabalhos carrega as fotos', async () => {
+  const { page, ctx, erros } = await abrir({ viewport: { width: 390, height: 844 } });
+  await page.waitForSelector('.cli-h1');
+  const capas = page.locator('[data-cli="servico"] .cli-svc-a img');
+  assert.equal(await capas.count(), 3, 'os três serviços do arquivo de preços têm foto');
+  const srcs = await capas.evaluateAll((els) => els.map((e) => e.getAttribute('src')));
+  assert.ok(srcs.some((x) => /traseiro-/.test(x)), 'vidro traseiro usa foto de carro');
+  assert.ok(srcs.some((x) => /perfurado-/.test(x)));
+  assert.ok(srcs.some((x) => /vinil-/.test(x)));
+  const fotos = page.locator('.cli-gal-i img');
+  assert.ok(await fotos.count() >= 10);
+  // todas as fotos existem no servidor e abrem como imagem
+  const quebradas = await page.evaluate(async () => {
+    const urls = [...new Set([...document.querySelectorAll('.cli-gal-i img, .cli-svc-a img')].map((i) => i.src))];
+    const res = await Promise.all(urls.map((u) => fetch(u).then((r) => (r.ok && /image\/webp/.test(r.headers.get('content-type') || '') ? null : u))));
+    return res.filter(Boolean);
+  });
+  assert.deepEqual(quebradas, []);
+  assert.ok(await semRolagemHorizontal(page), 'a faixa rola por dentro, não a página');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+function seedLembrete() {
+  const seed = seedGestor();
+  const dias = (n) => new Date(Date.now() - n * 86400000).toISOString();
+  seed['customers/c_ana'] = { id: 'c_ana', organizationId: 'org_dn', name: 'Ana Souza', kind: 'pf', phone: '11987654321' };
+  const enviado = (id, num, n) => ({
+    id, organizationId: 'org_dn', number: num, status: 'sent', customerId: 'c_ana', items: [],
+    subtotalCents: 9500, grandTotalCents: 9500, validUntil: '2099-12-31', createdBy: 'u_owner', updatedAt: dias(n),
+    events: [{ at: dias(n), from: 'draft', to: 'sent', label: 'Enviar ao cliente', actorRole: 'owner' }]
+  });
+  seed['quotes/q2'] = enviado('q2', 'ORC-2026-0002', 5);
+  seed['quotes/q3'] = enviado('q3', 'ORC-2026-0003', 1);
+  seed['orders/o1'] = {
+    id: 'o1', organizationId: 'org_dn', number: 'OS-2026-0001', quoteNumber: 'ORC-2026-0002', status: 'in_production',
+    customerId: 'c_ana', items: [], grandTotalCents: 9500, paidCents: 0, approvedAt: dias(2), promisedDate: '2099-12-31',
+    events: [], occurrences: []
+  };
+  return seed;
+}
+
+test('gestor: orçamento parado há 3+ dias aparece no Painel e o lembrete vai pelo WhatsApp e fica no histórico', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedLembrete() }), viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const pend = page.locator('[data-pendencias]');
+  await pend.waitFor();
+  const txt = await pend.innerText();
+  assert.match(txt, /1\s*cliente sem resposta há 3\+ dias/);
+  assert.match(txt, /1\s*orçamento esperando o cliente/, 'o enviado ontem ainda não pede lembrete');
+  await pend.locator('button', { hasText: 'sem resposta' }).click();
+  await page.locator('.seg[aria-pressed="true"]', { hasText: 'Lembrar o cliente' }).waitFor();
+  const itens = page.locator('.list .item');
+  assert.equal(await itens.count(), 1, 'lista já filtrada nos que pedem lembrete');
+  assert.match(await itens.first().innerText(), /ORC-2026-0002[\s\S]*sem resposta há 5 dias/);
+  await itens.first().click();
+  const card = page.locator('.lembrete');
+  await card.waitFor();
+  assert.match(await card.innerText(), /Cliente sem resposta[\s\S]*há 5 dias/);
+  await page.evaluate(() => { window.__abriu = []; window.open = (u) => { window.__abriu.push(u); return null; }; });
+  await card.locator('[data-act="q-lembrar"]').click();
+  await page.waitForFunction(() => (Store.quoteById('q2').events || []).some((e) => e.kind === 'lembrete'));
+  const url = await page.evaluate(() => window.__abriu[0]);
+  assert.match(url, /^https:\/\/wa\.me\/5511987654321\?text=/);
+  const msg = decodeURIComponent(url.split('text=')[1]);
+  assert.match(msg, /Olá Ana!/);
+  assert.match(msg, /ORC-2026-0002 \(R\$\s?95,00\)/);
+  const q2 = await page.evaluate(() => Store.quoteById('q2'));
+  assert.equal(q2.status, 'sent', 'lembrar não muda o status');
+  assert.match(await page.locator('.tl').innerText(), /Lembrete enviado ao cliente/);
+  assert.match(await page.locator('.lembrete').innerText(), /Esperando o cliente[\s\S]*hoje/, 'a contagem recomeça');
+  await page.evaluate(() => { location.hash = '#/dash'; });
+  await pend.waitFor();
+  assert.doesNotMatch(await pend.innerText(), /sem resposta/);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('gestor: pedido em instalação tem um botão principal; etapas raras ficam em "Outras etapas"', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedLembrete() }), viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  await page.evaluate(() => App.go('production'));
+  const quadro = page.locator('.kan');
+  await quadro.waitFor();
+  const colunas = await page.locator('.kan-h span:first-child').allInnerTexts();
+  assert.ok(!colunas.some((c) => /Acabamento|Conferência/.test(c)), 'colunas raras vazias não aparecem: ' + colunas.join(', '));
+  const card = quadro.locator('.card', { hasText: 'OS-2026-0001' });
+  assert.deepEqual(await card.locator('[data-act="o-trans"]').allInnerTexts(), ['Instalação concluída']);
+  await page.evaluate(() => App.go('orders', 'o1'));
+  const outras = page.locator('.o-outras');
+  await outras.waitFor();
+  assert.match(await outras.innerText(), /Outras etapas/);
+  assert.equal(await outras.locator('button', { hasText: 'Passar para acabamento' }).isVisible(), false, 'começa recolhido');
+  await page.locator('[data-act="o-trans"][data-to="ready"]').click();
+  await page.waitForFunction(() => Store.state.orders.find((o) => o.id === 'o1').status === 'ready');
+  const fim = page.locator('[data-act="o-trans"][data-to="delivered"]');
+  await fim.waitFor();
+  assert.equal(await fim.isDisabled(), true, 'sem pagamento quitado não finaliza');
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
 /* ---------------- decisões do proprietário de 2026-12-06 (I-05 e M-03) ---------------- */
 function tabelaDecidida(t) {
   t.travel.defaultMode = 'embedded';

@@ -71,6 +71,7 @@
 .cli-svc,.cli-mat,.cli-visita{display:flex;align-items:center;gap:14px;padding:12px 14px 12px 12px}
 .cli-svc-a{flex:none;width:96px;height:64px;border-radius:14px;overflow:hidden;display:block}
 .cli-svc-a svg{display:block;width:100%;height:100%}
+.cli-svc-a img{display:block;width:100%;height:100%;object-fit:cover;background:var(--line,#e5e7eb)}
 .cli-svc-c{flex:1;min-width:0;display:block}
 .cli-svc-ir{flex:none;font-size:28px;line-height:1;color:var(--ink-4);font-weight:300;transition:transform .15s,color .15s}
 .cli-svc:hover .cli-svc-ir{transform:translateX(3px);color:var(--brand)}
@@ -240,4 +241,18 @@
   .cli-corpo{padding-bottom:40px}
   .cli-rodape{position:static;max-width:600px;margin:0 auto 40px;border:0;background:none;box-shadow:none;
     -webkit-backdrop-filter:none;backdrop-filter:none;padding:4px 16px 0}
+}
+
+/* fotos reais de trabalhos */
+.cli-gal{margin:26px 0 8px}
+.cli-gal-t{font-size:15px;font-weight:700;margin:0 0 10px}
+.cli-gal-faixa{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 10px;-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+.cli-gal-i{flex:none;width:200px;margin:0;scroll-snap-align:start}
+.cli-gal-i img{display:block;width:200px;height:150px;object-fit:cover;border-radius:14px;background:var(--line,#e5e7eb)}
+.cli-gal-i figcaption{font-size:12px;color:var(--ink-3,#6b7280);margin-top:5px}
+@media(min-width:620px){
+  .cli-gal-faixa{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible;scroll-snap-type:none}
+  .cli-gal-i{width:auto}
+  .cli-gal-i img{width:100%;height:auto;aspect-ratio:4/3}
+  .cli-gal-i:nth-child(n+13){display:none}
 }

@@ -7,6 +7,8 @@ var Ops = (function () {
 
   /* ---------------- produção (4.7) ---------------- */
   var KAN = ['pending_production', 'in_production', 'in_finishing', 'in_review', 'ready'];
+  /* etapas raras: a coluna só aparece quando tem pedido nela */
+  var KAN_RARA = ['in_finishing', 'in_review'];
 
   function viewProduction() {
     var orders = S.state.orders.filter(function (o) { return KAN.indexOf(o.status) >= 0; });
@@ -39,6 +41,7 @@ var Ops = (function () {
         ${KAN.map(function (st) {
           var col = orders.filter(function (o) { return o.status === st; })
             .sort(function (a, b) { return String(a.promisedDate || '9999').localeCompare(String(b.promisedDate || '9999')); });
+          if (!col.length && KAN_RARA.indexOf(st) >= 0) return '';
           var meta = Workflow.ORDER_STATUS[st];
           return h`<div class="kan-col">
             <div class="kan-h"><span>${meta.label}</span><span class="kan-n">${col.length}</span></div>
@@ -58,7 +61,8 @@ var Ops = (function () {
     var cust = S.customerById(o.customerId);
     var pend = (o.items || []).filter(function (it) { return it.requiresArtwork && !it.artworkApproved; }).length;
     var next = Workflow.listTransitions('order', o.status).filter(function (t) {
-      return Rbac.can(S.state.role, t.permission) && t.to !== 'cancelled';
+      /* no quadro só o próximo passo do dia a dia; o resto fica no pedido */
+      return Rbac.can(S.state.role, t.permission) && t.to !== 'cancelled' && !t.rara;
     });
     var lo = S.liveOrder(o);
     return h`<div class="card card-p" style="padding:11px 12px">

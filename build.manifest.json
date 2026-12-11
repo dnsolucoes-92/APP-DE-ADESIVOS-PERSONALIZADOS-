@@ -184,6 +184,62 @@
     {
       "from": "public/assets/simbolo.webp",
       "to": "assets/simbolo.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/papel-1.webp",
+      "to": "assets/trabalhos/papel-1.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/perfurado-1.webp",
+      "to": "assets/trabalhos/perfurado-1.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/perfurado-2.webp",
+      "to": "assets/trabalhos/perfurado-2.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/recortado-1.webp",
+      "to": "assets/trabalhos/recortado-1.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/recortado-2.webp",
+      "to": "assets/trabalhos/recortado-2.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/recortado-3.webp",
+      "to": "assets/trabalhos/recortado-3.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/traseiro-1.webp",
+      "to": "assets/trabalhos/traseiro-1.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/traseiro-2.webp",
+      "to": "assets/trabalhos/traseiro-2.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/vinil-1.webp",
+      "to": "assets/trabalhos/vinil-1.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/vinil-2.webp",
+      "to": "assets/trabalhos/vinil-2.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/vinil-3.webp",
+      "to": "assets/trabalhos/vinil-3.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/vinil-4.webp",
+      "to": "assets/trabalhos/vinil-4.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/vinil-5.webp",
+      "to": "assets/trabalhos/vinil-5.webp"
+    },
+    {
+      "from": "public/assets/trabalhos/vinil-6.webp",
+      "to": "assets/trabalhos/vinil-6.webp"
     }
   ]
 }

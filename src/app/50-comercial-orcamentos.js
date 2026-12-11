@@ -193,6 +193,7 @@ var Commerce = (function () {
           ${UI.badge(st.tone, st.label)}
           ${expired ? UI.badge('bad', 'vencido') : ''}
           ${q.needsManualReview ? UI.badge('warn', 'valor a definir') : ''}
+          ${precisaLembrete(q, new Date().toISOString(), UI.todayIso()) ? UI.badge('warn', 'sem resposta há ' + Workflow.diasSemResposta(q, new Date().toISOString()) + ' dias') : ''}
         </div></div>
         <div class="tr" style="flex:none"><div class="item-v">${D.formatBRL(q.grandTotalCents || 0)}</div>
           ${S.can('cost.view') && q.marginRealizedBps !== undefined ? h`<div class="muted t-xs" style="margin-top:3px">${D.formatBps(q.marginRealizedBps)}</div>` : ''}</div>
@@ -227,14 +228,19 @@ var Commerce = (function () {
     var all = S.state.quotes.slice().sort(function (a, b) { return String(b.updatedAt).localeCompare(String(a.updatedAt)); });
     var groups = { all: all.length };
     Object.keys(Workflow.QUOTE_STATUS).forEach(function (k) { groups[k] = all.filter(function (q) { return q.status === k; }).length; });
-    var shown = qFilter === 'all' ? all : all.filter(function (q) { return q.status === qFilter; });
+    var agora = new Date().toISOString(), hoje = UI.todayIso();
+    var paraLembrar = all.filter(function (q) { return precisaLembrete(q, agora, hoje); });
+    groups.lembrar = paraLembrar.length;
+    if (qFilter === 'lembrar' && !paraLembrar.length) qFilter = 'all';
+    var shown = qFilter === 'all' ? all : qFilter === 'lembrar' ? paraLembrar : all.filter(function (q) { return q.status === qFilter; });
     return h`
       <div class="sec-h"><div><h1>Orçamentos</h1><p>${all.length} no total</p></div>
         ${S.can('quote.create') ? h`<button class="btn btn-p btn-s" data-nav="catalog">${icon('plus', 14)}Novo</button>` : ''}</div>
       <div class="sec"><div class="segs">
-        <button class="seg" aria-pressed="${qFilter === 'all'}" data-act="qf" data-v="all">Todos <span class="n">${groups.all}</span></button>
+        <button class="seg" aria-pressed="${qFilter === 'all' ? 'true' : 'false'}" data-act="qf" data-v="all">Todos <span class="n">${groups.all}</span></button>
+        ${groups.lembrar ? h`<button class="seg" aria-pressed="${qFilter === 'lembrar' ? 'true' : 'false'}" data-act="qf" data-v="lembrar">Lembrar o cliente <span class="n">${groups.lembrar}</span></button>` : ''}
         ${Object.keys(Workflow.QUOTE_STATUS).filter(function (k) { return groups[k] > 0; }).map(function (k) {
-          return h`<button class="seg" aria-pressed="${qFilter === k}" data-act="qf" data-v="${k}">${Workflow.QUOTE_STATUS[k].label} <span class="n">${groups[k]}</span></button>`;
+          return h`<button class="seg" aria-pressed="${qFilter === k ? 'true' : 'false'}" data-act="qf" data-v="${k}">${Workflow.QUOTE_STATUS[k].label} <span class="n">${groups[k]}</span></button>`;
         })}
       </div></div>
       ${shown.length ? h`<div class="list">${shown.map(quoteRow)}</div>`
@@ -243,6 +249,13 @@ var Commerce = (function () {
           qFilter === 'all' && S.can('quote.create') ? h`<button class="btn btn-p" data-nav="catalog">Abrir catálogo</button>` : null)}</div>`}`;
   }
   App.on('qf', function (el) { qFilter = el.getAttribute('data-v'); App.render(); });
+  /* vindo do Painel: abre a lista já filtrada nos que pedem lembrete */
+  App.on('q-lista-lembrar', function () { qFilter = 'lembrar'; App.go('quotes'); });
+
+  function precisaLembrete(q, agoraIso, hojeIso) {
+    var d = Workflow.diasSemResposta(q, agoraIso);
+    return d !== null && d >= Workflow.LEMBRETE_DIAS && !Workflow.isExpired(q, hojeIso);
+  }
 
   /* ---------------- detalhe do orçamento ---------------- */
   function viewQuote(id) {
@@ -336,6 +349,8 @@ var Commerce = (function () {
         <div class="muted t-xs b" style="text-transform:uppercase;letter-spacing:.04em;margin-bottom:6px">Observações</div>
         <p class="t-s" style="white-space:pre-wrap">${q.notes}</p></div></section>` : ''}
 
+      ${lembreteCard(q, expired)}
+
       <section class="sec">
         <div class="sec-h"><h2>Ações</h2></div>
         <div class="stack-s">
@@ -364,6 +379,65 @@ var Commerce = (function () {
             ${ev.note ? h`<div class="t-xs" style="margin-top:3px">${ev.note}</div>` : ''}</li>`;
         })}</ul></div></section>` : ''}`;
   }
+
+  /* Orçamento parado esperando o cliente: um toque abre o WhatsApp com um
+   * lembrete educado e registra no histórico, o que zera a contagem. */
+  function lembreteCard(q, expired) {
+    var dias = Workflow.diasSemResposta(q, new Date().toISOString());
+    if (dias === null || expired || !S.can('quote.send')) return '';
+    var parado = dias >= Workflow.LEMBRETE_DIAS;
+    var cust = S.customerById(q.customerId);
+    var temFone = !!(cust && D.onlyDigits(cust.phone || '').length >= 10);
+    var quando = dias === 0 ? 'hoje' : dias === 1 ? 'há 1 dia' : 'há ' + dias + ' dias';
+    return h`<section class="sec"><div class="card card-p lembrete ${parado ? 'lembrete-on' : ''}">
+      <div class="lembrete-t"><b>${parado ? 'Cliente sem resposta' : 'Esperando o cliente'}</b>
+        <span class="muted t-s">Último contato ${quando}.</span></div>
+      ${parado ? h`<p class="t-s" style="margin:6px 0 10px">Um lembrete curto costuma trazer a resposta. A mensagem já vai pronta.</p>` : ''}
+      <button class="btn ${parado ? 'btn-p' : 'btn-s'} ${parado ? 'btn-blk' : ''}" data-act="q-lembrar" data-id="${q.id}">
+        ${icon('whats', 15)}${temFone ? 'Lembrar o cliente no WhatsApp' : 'Copiar lembrete'}</button>
+      ${!temFone ? h`<p class="t-xs muted" style="margin-top:6px">Sem telefone no cliente: o texto é copiado para você mandar.</p>` : ''}
+    </div></section>`;
+  }
+
+  function textoLembrete(q) {
+    var org = S.state.org || {};
+    var cust = S.customerById(q.customerId);
+    var nome = cust && cust.name ? ' ' + String(cust.name).trim().split(/\s+/)[0] : '';
+    return 'Olá' + nome + '! Tudo bem? Aqui é da ' + (org.name || 'DN') + '.\n\n'
+      + 'Passando para saber se você conseguiu ver o orçamento ' + q.number
+      + ' (' + D.formatBRL(q.grandTotalCents || 0) + ')'
+      + (q.validUntil ? ', que vale até ' + UI.dateBR(q.validUntil) : '') + '.\n\n'
+      + 'Se tiver alguma dúvida ou quiser ajustar medida, material ou data, é só me falar por aqui.';
+  }
+
+  App.on('q-lembrar', async function (el) {
+    var q = S.quoteById(el.getAttribute('data-id'));
+    if (!q) return;
+    try { S.assertCan('quote.send'); } catch (e) { return UI.toast(e.message, 'bad'); }
+    var texto = textoLembrete(q);
+    var cust = S.customerById(q.customerId);
+    var fone = cust ? D.onlyDigits(cust.phone || '') : '';
+    if (fone.length >= 10) {
+      /* abre já, dentro do toque, para o navegador não bloquear a janela */
+      window.open('https://wa.me/' + (fone.length <= 11 ? '55' : '') + fone + '?text=' + encodeURIComponent(texto), '_blank', 'noopener');
+    } else {
+      var copiou = false;
+      try { if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(texto); copiou = true; } } catch (e) { /* segue */ }
+      if (!copiou) {
+        UI.sheet({ title: 'Lembrete para o cliente', subtitle: q.number,
+          body: h`<div class="fld"><textarea readonly style="min-height:180px;font-size:13px">${texto}</textarea>
+            <div class="hint">Copie o texto e mande para o cliente.</div></div>`,
+          footerHtml: h`<button class="btn" data-sheet-close>Fechar</button>` });
+      }
+    }
+    try {
+      var next = Workflow.registrarLembrete(q, { role: S.state.role, actorId: S.state.me.id, now: new Date().toISOString() });
+      await S.saveEntity('quote', next, false);
+      await S.audit('quote.reminder', 'quote', q.id, q.number + ': lembrete enviado ao cliente');
+      UI.toast(fone.length >= 10 ? 'Lembrete registrado no histórico.' : 'Lembrete copiado e registrado no histórico.', 'ok');
+      App.render();
+    } catch (err) { UI.toast('O lembrete saiu, mas não consegui registrar no histórico: ' + err.message, 'bad', 7000); }
+  });
 
   function maxLead(entity) {
     return (entity.items || []).reduce(function (m, it) { return Math.max(m, it.leadTimeDays || 0); }, 0) || 0;

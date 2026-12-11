@@ -97,8 +97,8 @@ test('aplicação exige arte aprovada em todo item que pede arte', () => {
   assert.equal(Workflow.evaluate('order', semArte, 'in_production', 'owner').allowed, true);
 });
 
-test('entrega exige saldo quitado, pelos dois caminhos', () => {
-  for (const from of ['pending_pickup', 'in_transit']) {
+test('entrega exige saldo quitado, por todos os caminhos', () => {
+  for (const from of ['pending_pickup', 'in_transit', 'ready']) {
     const o = { status: from, grandTotalCents: 20000, items: [] };
     assert.equal(Workflow.evaluate('order', { ...o, paidCents: 19999 }, 'delivered', 'owner').allowed, false, from);
     assert.equal(Workflow.evaluate('order', { ...o, paidCents: 20000 }, 'delivered', 'owner').allowed, true, from);
@@ -129,4 +129,30 @@ test('expiração e numeração sequencial', () => {
   assert.equal(Workflow.nextNumber('ORC', 2026, 0), 'ORC-2026-0001');
   assert.equal(Workflow.nextNumber('OS', 2026, 41), 'OS-2026-0042');
   assert.equal(Workflow.nextNumber('OS', 2026, undefined), 'OS-2026-0001');
+});
+
+test('lembrete: dias sem resposta contam do envio ou do último lembrete', () => {
+  const agora = '2026-12-11T15:00:00.000Z';
+  const q = { status: 'sent', updatedAt: '2026-12-10T10:00:00.000Z',
+    events: [{ at: '2026-12-01T12:00:00.000Z', from: 'draft', to: 'sent' }] };
+  assert.equal(Workflow.diasSemResposta(q, agora), 10);
+  const lembrado = Workflow.registrarLembrete(q, { now: '2026-12-10T16:00:00.000Z', role: 'owner', actorId: 'u1' });
+  assert.equal(lembrado.status, 'sent');
+  assert.equal(q.events.length, 1, 'não muta o original');
+  assert.equal(lembrado.events.at(-1).kind, 'lembrete');
+  assert.equal(Workflow.diasSemResposta(lembrado, agora), 0, 'menos de 24 h desde o lembrete');
+  assert.equal(Workflow.diasSemResposta({ status: 'approved', events: [] }, agora), null);
+  assert.equal(Workflow.diasSemResposta({ status: 'pending_approval', updatedAt: '2026-12-07T15:00:00.000Z' }, agora), 4, 'sem evento usa updatedAt');
+  assert.equal(Workflow.diasSemResposta({ status: 'sent' }, agora), null);
+  assert.equal(Workflow.LEMBRETE_DIAS, 3);
+});
+
+test('pedido: caminho curto agendar → instalar → concluir → finalizar', () => {
+  const principais = (st) => Workflow.listTransitions('order', st).filter((t) => !t.rara && t.to !== 'cancelled').map((t) => t.to);
+  assert.deepEqual(principais('pending_production'), ['in_production']);
+  assert.deepEqual(principais('in_production'), ['ready']);
+  assert.deepEqual(principais('ready'), ['delivered']);
+  const o = { status: 'in_production', items: [] };
+  assert.equal(Workflow.evaluate('order', o, 'ready', 'production').allowed, true);
+  assert.equal(Workflow.evaluate('order', o, 'in_review', 'owner').allowed, true, 'etapa rara continua valendo');
 });

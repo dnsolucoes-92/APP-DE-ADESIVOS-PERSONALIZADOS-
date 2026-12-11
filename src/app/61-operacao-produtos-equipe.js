@@ -353,9 +353,9 @@
       <div class="sec-h"><div><h1>Auditoria</h1><p>${all.length} registro${all.length === 1 ? '' : 's'}</p></div></div>
       ${UI.note('warn', 'O registro é gravado no mesmo banco da operação. Quem tem permissão de escrita pode, em teoria, apagar linha. Trilha realmente inviolável exige armazenamento à parte, no backend próprio — está na lista de pendências.', 'Limite conhecido')}
       <div class="sec" style="margin-top:16px"><div class="segs">
-        <button class="seg" aria-pressed="${auditFilter === 'all'}" data-act="aud-f" data-v="all">Tudo <span class="n">${all.length}</span></button>
+        <button class="seg" aria-pressed="${auditFilter === 'all' ? 'true' : 'false'}" data-act="aud-f" data-v="all">Tudo <span class="n">${all.length}</span></button>
         ${Object.keys(kinds).map(function (k) {
-          return h`<button class="seg" aria-pressed="${auditFilter === k}" data-act="aud-f" data-v="${k}">${k} <span class="n">${kinds[k]}</span></button>`;
+          return h`<button class="seg" aria-pressed="${auditFilter === k ? 'true' : 'false'}" data-act="aud-f" data-v="${k}">${k} <span class="n">${kinds[k]}</span></button>`;
         })}
       </div></div>
       ${shown.length ? h`<div class="card card-p"><ul class="tl">${shown.slice(0, 150).map(function (a) {

@@ -77,9 +77,13 @@
       { to: 'in_production', label: 'Iniciar aplicação', permission: 'production.update', guard: 'artworkReady' },
       { to: 'cancelled', label: 'Cancelar', permission: 'order.cancel' }
     ],
+    /* Caminho curto do dia a dia: agendar → instalar → concluir → finalizar.
+     * As etapas marcadas "rara" continuam valendo (e os pedidos que já estão
+     * nelas seguem normais), mas a tela só as mostra em "Outras etapas". */
     in_production: [
-      { to: 'in_finishing', label: 'Passar para acabamento', permission: 'production.update' },
-      { to: 'in_review', label: 'Conferir com o cliente', permission: 'production.update' },
+      { to: 'ready', label: 'Instalação concluída', permission: 'production.update' },
+      { to: 'in_finishing', label: 'Passar para acabamento', permission: 'production.update', rara: true },
+      { to: 'in_review', label: 'Conferir com o cliente', permission: 'production.update', rara: true },
       { to: 'cancelled', label: 'Cancelar', permission: 'order.cancel' }
     ],
     in_finishing: [
@@ -91,8 +95,9 @@
       { to: 'in_production', label: 'Reprovado — refazer', permission: 'production.update' }
     ],
     ready: [
-      { to: 'pending_pickup', label: 'Aguardando o cliente', permission: 'order.status' },
-      { to: 'in_transit', label: 'Equipe saiu para o local', permission: 'order.status' }
+      { to: 'delivered', label: 'Finalizar serviço', permission: 'order.status', guard: 'fullyPaid' },
+      { to: 'pending_pickup', label: 'Aguardando o cliente', permission: 'order.status', rara: true },
+      { to: 'in_transit', label: 'Equipe saiu para o local', permission: 'order.status', rara: true }
     ],
     pending_pickup: [
       { to: 'delivered', label: 'Serviço entregue ao cliente', permission: 'order.status', guard: 'fullyPaid' },
@@ -197,6 +202,34 @@
     return String(nowIso) > String(quote.validUntil);
   }
 
+  // Orçamento esperando o cliente: quantos dias inteiros (24 h) desde o último
+  // contato, que é o envio ao cliente ou o último lembrete registrado.
+  // null quando o orçamento não está esperando resposta.
+  var LEMBRETE_DIAS = 3;
+  function diasSemResposta(quote, nowIso) {
+    if (!quote || ['sent', 'pending_approval'].indexOf(quote.status) < 0) return null;
+    var ultimo = null;
+    (quote.events || []).forEach(function (ev) {
+      if (ev && ev.at && (ev.to === 'sent' || ev.kind === 'lembrete') && (!ultimo || String(ev.at) > ultimo)) ultimo = String(ev.at);
+    });
+    ultimo = ultimo || quote.updatedAt || quote.createdAt;
+    var a = Date.parse(ultimo), b = Date.parse(nowIso);
+    if (!isFinite(a) || !isFinite(b)) return null;
+    return Math.max(0, Math.floor((b - a) / 86400000));
+  }
+
+  // Registra no histórico que o cliente foi lembrado. Não muda o status.
+  function registrarLembrete(quote, ctx) {
+    ctx = ctx || {};
+    var next = JSON.parse(JSON.stringify(quote));
+    next.events = (next.events || []).concat([{
+      at: ctx.now || null, from: quote.status, to: quote.status, kind: 'lembrete',
+      actorId: ctx.actorId || null, actorRole: ctx.role || null, note: '',
+      label: 'Lembrete enviado ao cliente'
+    }]);
+    return next;
+  }
+
   // Numeração sequencial legível por ano, por organização.
   function nextNumber(prefix, year, lastSeq) {
     var seq = (Number.isInteger(lastSeq) ? lastSeq : 0) + 1;
@@ -208,6 +241,7 @@
     QUOTE_TRANSITIONS: QUOTE_TRANSITIONS, ORDER_TRANSITIONS: ORDER_TRANSITIONS,
     GUARDS: GUARDS,
     listTransitions: listTransitions, evaluate: evaluate, apply: apply,
-    isExpired: isExpired, nextNumber: nextNumber
+    isExpired: isExpired, nextNumber: nextNumber,
+    LEMBRETE_DIAS: LEMBRETE_DIAS, diasSemResposta: diasSemResposta, registrarLembrete: registrarLembrete
   };
 });

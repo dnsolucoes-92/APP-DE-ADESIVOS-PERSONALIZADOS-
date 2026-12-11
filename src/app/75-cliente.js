@@ -361,6 +361,49 @@
     return ARTE.adesivo;
   }
 
+  /* Fotos reais de trabalhos da DN (public/assets/trabalhos). Cada serviço
+     do catálogo é ligado a um grupo pelo nome; sem grupo, fica o desenho. */
+  var FOTOS = {
+    traseiro: { t: 'Vidro traseiro', f: ['traseiro-1', 'traseiro-2'] },
+    perfurado: { t: 'Adesivo perfurado', f: ['perfurado-1', 'perfurado-2'] },
+    vinil: { t: 'Adesivo vinil', f: ['vinil-1', 'vinil-3', 'vinil-2', 'vinil-5', 'vinil-4', 'vinil-6'] },
+    recortado: { t: 'Adesivo recortado', f: ['recortado-2', 'recortado-1', 'recortado-3'] },
+    papel: { t: 'Papel de parede', f: ['papel-1'] }
+  };
+  /* ordem da faixa "trabalhos que já fizemos": alterna os serviços */
+  var GALERIA = [['traseiro', 0], ['perfurado', 0], ['vinil', 0], ['recortado', 0], ['papel', 0],
+    ['vinil', 1], ['perfurado', 1], ['traseiro', 1], ['vinil', 2], ['recortado', 1],
+    ['vinil', 3], ['recortado', 2], ['vinil', 4], ['vinil', 5]];
+  function grupoFoto(nome) {
+    var n = String(nome || '').toLowerCase();
+    if (/traseir|carro|ve[ií]culo|automot|para-?brisa/.test(n)) return 'traseiro';
+    if (/perfurad|one ?way|micro ?perfur/.test(n)) return 'perfurado';
+    if (/recort|letra/.test(n)) return 'recortado';
+    if (/papel|parede/.test(n)) return 'papel';
+    if (/vinil|envelop|geladeira|impress/.test(n)) return 'vinil';
+    return null;
+  }
+  function fotoSrc(arquivo) { return 'assets/trabalhos/' + arquivo + '.webp'; }
+  function capaDo(nome) {
+    var g = grupoFoto(nome);
+    if (!g) return UI.raw(arteDo(nome));
+    return h`<img src="${fotoSrc(FOTOS[g].f[0])}" alt="" width="96" height="64" loading="lazy" decoding="async">`;
+  }
+  function galeria() {
+    return h`<section class="cli-gal" aria-label="Trabalhos que já fizemos">
+      <h2 class="cli-gal-t">Trabalhos que já fizemos</h2>
+      <div class="cli-gal-faixa">
+        ${GALERIA.map(function (par) {
+          var g = FOTOS[par[0]];
+          return h`<figure class="cli-gal-i">
+            <img src="${fotoSrc(g.f[par[1]])}" alt="${g.t} instalado pela DN" width="200" height="150" loading="lazy" decoding="async">
+            <figcaption>${g.t}</figcaption>
+          </figure>`;
+        })}
+      </div>
+    </section>`;
+  }
+
   /* amostra de cor do material: só uma pista visual do acabamento */
   function amostra(nome) {
     var n = String(nome || '').toLowerCase();
@@ -477,7 +520,7 @@
             : 'a partir de ' + D.formatBRL(menorM2(s)) + '/m²'
               + (s.priceCents > 0 ? ' + ' + D.formatBRL(s.priceCents) + ' de instalação' : '');
           return h`<button class="cli-opt cli-svc ${sel ? 'sel' : ''}" data-cli="servico" data-id="${s.id}">
-            <span class="cli-svc-a">${UI.raw(arteDo(s.name))}</span>
+            <span class="cli-svc-a">${capaDo(s.name)}</span>
             <span class="cli-svc-c">
               <span class="cli-opt-t">${s.name}</span>
               ${s.description ? h`<span class="cli-opt-d">${s.description}</span>` : ''}
@@ -487,6 +530,7 @@
           </button>`;
         })}
       </div>
+      ${galeria()}
       ${est.servicoId ? rodape() : ''}`;
   }
 

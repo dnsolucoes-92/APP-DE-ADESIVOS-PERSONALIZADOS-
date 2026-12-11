@@ -16,10 +16,10 @@
     return h`
       <div class="sec-h"><div><h1>Pedidos</h1><p>${open.length} ativo${open.length === 1 ? '' : 's'} de ${all.length}</p></div></div>
       <div class="sec"><div class="segs">
-        <button class="seg" aria-pressed="${oFilter === 'open'}" data-act="of" data-v="open">Ativos <span class="n">${open.length}</span></button>
-        <button class="seg" aria-pressed="${oFilter === 'all'}" data-act="of" data-v="all">Todos <span class="n">${all.length}</span></button>
+        <button class="seg" aria-pressed="${oFilter === 'open' ? 'true' : 'false'}" data-act="of" data-v="open">Ativos <span class="n">${open.length}</span></button>
+        <button class="seg" aria-pressed="${oFilter === 'all' ? 'true' : 'false'}" data-act="of" data-v="all">Todos <span class="n">${all.length}</span></button>
         ${Object.keys(Workflow.ORDER_STATUS).filter(function (k) { return groups[k] > 0; }).map(function (k) {
-          return h`<button class="seg" aria-pressed="${oFilter === k}" data-act="of" data-v="${k}">${Workflow.ORDER_STATUS[k].label} <span class="n">${groups[k]}</span></button>`;
+          return h`<button class="seg" aria-pressed="${oFilter === k ? 'true' : 'false'}" data-act="of" data-v="${k}">${Workflow.ORDER_STATUS[k].label} <span class="n">${groups[k]}</span></button>`;
         })}
       </div></div>
       ${shown.length ? h`<div class="list">${shown.map(C.orderRow)}</div>`
@@ -43,6 +43,13 @@
     var trans = Workflow.listTransitions('order', o.status).map(function (t) {
       return { t: t, res: Workflow.evaluate('order', o, t.to, S.state.role) };
     }).filter(function (x) { return Rbac.can(S.state.role, x.t.permission); });
+
+    function botaoTrans(x) {
+      var cls = x.t.to === 'cancelled' ? 'btn-d' : x.t.to === 'delivered' ? 'btn-g' : x.t.rara ? '' : 'btn-p';
+      return h`<button class="btn ${cls} btn-blk"
+        data-act="o-trans" data-id="${o.id}" data-to="${x.t.to}" ${x.res.allowed ? '' : UI.raw('disabled')}>${x.t.label}</button>
+        ${!x.res.allowed ? h`<p class="t-xs" style="color:var(--bad);margin:-4px 0 6px;padding:0 2px">${x.res.reason}</p>` : ''}`;
+    }
 
     return h`
       <button class="btn btn-s btn-ghost" style="margin-bottom:14px" data-nav="orders">${icon('back', 14)}Pedidos</button>
@@ -97,11 +104,11 @@
       <section class="sec">
         <div class="sec-h"><h2>Ações</h2></div>
         <div class="stack-s">
-          ${trans.length ? trans.map(function (x) {
-            return h`<button class="btn ${x.t.to === 'cancelled' ? 'btn-d' : x.t.to === 'delivered' ? 'btn-g' : 'btn-p'} btn-blk"
-              data-act="o-trans" data-id="${o.id}" data-to="${x.t.to}" ${x.res.allowed ? '' : UI.raw('disabled')}>${x.t.label}</button>
-              ${!x.res.allowed ? h`<p class="t-xs" style="color:var(--bad);margin:-4px 0 6px;padding:0 2px">${x.res.reason}</p>` : ''}`;
-          }) : h`<p class="muted t-s">Nenhuma ação disponível para o seu acesso neste status.</p>`}
+          ${trans.length ? trans.filter(function (x) { return !x.t.rara; }).map(botaoTrans) : h`<p class="muted t-s">Nenhuma ação disponível para o seu acesso neste status.</p>`}
+          ${trans.some(function (x) { return x.t.rara; }) ? h`<details class="o-outras">
+            <summary>Outras etapas</summary>
+            <div class="stack-s" style="margin-top:8px">${trans.filter(function (x) { return x.t.rara; }).map(botaoTrans)}</div>
+          </details>` : ''}
           ${S.can('production.update') ? h`<div class="hr"></div>
             <button class="btn btn-s" data-act="o-occ" data-id="${o.id}">${icon('warn', 14)}Registrar ocorrência</button>` : ''}
         </div>

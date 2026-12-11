@@ -1,5 +1,13 @@
 # Histórico de mudanças
 
+## 2026-12-11 (2): fotos reais no link, lembrete de orçamento, pedido mais curto
+- **Fotos reais da DN no link do cliente:** 14 fotos de trabalhos enviadas pelo proprietário, separadas por serviço (vidro traseiro 2, perfurado 2, vinil 6, recortado 3, papel de parede 1). Cada cartão de serviço mostra a foto do seu tipo (o desenho continua para serviço sem foto) e o passo 1 ganhou a faixa "Trabalhos que já fizemos" (rola de lado no celular; grade de 12 no computador). Fotos em WebP de até 800 px, 20 a 80 KB cada, carregadas só quando aparecem, **sem os dados de GPS** das fotos originais. Ficaram de fora: uma foto noturna de baixa qualidade, duas duplicadas e três com personagem/marca de terceiros ou placa de carro visível.
+- **Lembrete de orçamento sem resposta (R6e):** item no Painel, filtro "Lembrar o cliente" na lista, aviso "sem resposta há N dias" na linha e cartão no orçamento com o botão "Lembrar o cliente no WhatsApp" (mensagem pronta; registra no histórico sem mudar o status).
+- **Pedido mais curto (R6f):** "Iniciar aplicação" → "Instalação concluída" → "Finalizar serviço". As etapas raras ficam em "Outras etapas"; colunas vazias de acabamento e conferência saem do quadro. Pedidos já gravados não mudam.
+- **Defeito antigo corrigido:** o filtro escolhido nas listas (orçamentos, pedidos, catálogo, auditoria) nunca aparecia marcado, porque verdadeiro/falso não era escrito no HTML. Agora aparece, e o teste do lembrete cobre isso.
+- Nada mudou no cálculo, no código DN1 nem no servidor.
+- Testes: 61 núcleo (2 novos), 30 navegador (3 novos: fotos, lembrete, pedido), 19 Cloudflare.
+
 ## 2026-12-11: link do cliente com cor e movimento; Painel enxuto
 - **Link do cliente:** topo colorido com trilha de passos; abertura com selos ("Preço na hora", "Sem cadastro", "Pix ou cartão"); cartões de serviço com ilustração própria em SVG (carro, vitrine, parede, fachada, geladeira, adesivo), escolhida pelo nome do serviço; entrada animada a cada passo e valor que "pula" quando muda (desligado para quem pede menos movimento no aparelho).
 - Um toque no serviço (e no material) já avança. Medidas com prévia da peça na proporção digitada e quantidade no − / +. A observação fica recolhida.

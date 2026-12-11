@@ -212,6 +212,10 @@ var App = (function () {
     var site = window.dnPedidosSite && S.can('quote.create') ? window.dnPedidosSite.lista().length : 0;
     var paraEnviar = conta(q, ['draft', 'pending_review']).filter(function (x) { return (x.items || []).length > 0; });
     var semResposta = conta(q, ['sent', 'pending_approval']);
+    var agora = new Date().toISOString();
+    var lembrar = semResposta.filter(function (x) {
+      return !Workflow.isExpired(x, today) && Workflow.diasSemResposta(x, agora) >= Workflow.LEMBRETE_DIAS;
+    });
     var confirmar = conta(o, ['pending_confirmation']);
     var pagar = conta(o, ['pending_payment']);
     var agendar = conta(o, ['pending_production']);
@@ -231,7 +235,9 @@ var App = (function () {
     add(paraEnviar.length, 'warn', paraEnviar.length === 1 ? 'orçamento pronto para enviar' : 'orçamentos prontos para enviar', 'nav', 'quotes');
     add(pagar.length, 'info', pagar.length === 1 ? 'pedido esperando pagamento' : 'pedidos esperando pagamento', 'nav', 'orders');
     add(agendar.length, 'info', agendar.length === 1 ? 'instalação para agendar' : 'instalações para agendar', 'nav', 'production');
-    add(semResposta.length, 'neutral', semResposta.length === 1 ? 'orçamento esperando o cliente' : 'orçamentos esperando o cliente', 'nav', 'quotes');
+    if (S.can('quote.read')) add(lembrar.length, 'warn', lembrar.length === 1 ? 'cliente sem resposta há ' + Workflow.LEMBRETE_DIAS + '+ dias: lembrar' : 'clientes sem resposta há ' + Workflow.LEMBRETE_DIAS + '+ dias: lembrar', 'act', 'q-lista-lembrar');
+    var esperando = semResposta.length - lembrar.length;
+    add(esperando, 'neutral', esperando === 1 ? 'orçamento esperando o cliente' : 'orçamentos esperando o cliente', 'nav', 'quotes');
     return L;
   }
 
@@ -372,8 +378,8 @@ var App = (function () {
           <input type="text" placeholder="Buscar serviço" value="${catalogFilter.q}" data-oninput="cat-search" aria-label="Buscar serviço">
         </div>
         <div class="segs">
-          <button class="seg" aria-pressed="${catalogFilter.cat === 'all'}" data-act="cat-filter" data-v="all">Todos <span class="n">${prods.length}</span></button>
-          ${catList.map(function (c) { return h`<button class="seg" aria-pressed="${catalogFilter.cat === c}" data-act="cat-filter" data-v="${c}">${c} <span class="n">${cats[c]}</span></button>`; })}
+          <button class="seg" aria-pressed="${catalogFilter.cat === 'all' ? 'true' : 'false'}" data-act="cat-filter" data-v="all">Todos <span class="n">${prods.length}</span></button>
+          ${catList.map(function (c) { return h`<button class="seg" aria-pressed="${catalogFilter.cat === c ? 'true' : 'false'}" data-act="cat-filter" data-v="${c}">${c} <span class="n">${cats[c]}</span></button>`; })}
         </div>
       </div>
 
