@@ -7,6 +7,7 @@
 - **Defeito antigo corrigido:** o filtro escolhido nas listas (orçamentos, pedidos, catálogo, auditoria) nunca aparecia marcado, porque verdadeiro/falso não era escrito no HTML. Agora aparece, e o teste do lembrete cobre isso.
 - Nada mudou no cálculo, no código DN1 nem no servidor.
 - Testes: 61 núcleo (2 novos), 30 navegador (3 novos: fotos, lembrete, pedido), 19 Cloudflare.
+- **Publicado com autorização do proprietário:** homologação (versão `6d37faa6`) e produção (versão `fb1980ac`), conferência 8 de 8 nas duas. No endereço real: 14 fotos carregando, 3 serviços com foto, perfurado 100 x 50 cm = R$ 95,00, sem erro de página (nenhum pedido enviado nem pagamento aberto).
 
 ## 2026-12-11: link do cliente com cor e movimento; Painel enxuto
 - **Link do cliente:** topo colorido com trilha de passos; abertura com selos ("Preço na hora", "Sem cadastro", "Pix ou cartão"); cartões de serviço com ilustração própria em SVG (carro, vitrine, parede, fachada, geladeira, adesivo), escolhida pelo nome do serviço; entrada animada a cada passo e valor que "pula" quando muda (desligado para quem pede menos movimento no aparelho).
