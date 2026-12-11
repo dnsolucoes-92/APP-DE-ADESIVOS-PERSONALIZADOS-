@@ -1,5 +1,11 @@
 # Histórico de mudanças
 
+## 2026-12-11 (3): editar e excluir orçamento e pedido
+- **Orçamento:** botão "Editar orçamento" em qualquer status antes de virar pedido (volta para rascunho, fica no histórico). Em edição: "Definir cliente"/"Trocar"/"Editar" (nome, telefone…), itens (Adicionar, Editar, excluir item), "Alterar datas" (validade e data da instalação, que já preenche o pedido). "Excluir orçamento" com confirmação, só proprietário e administrador.
+- **Pedido:** "Mudar data da instalação" (no histórico), editar o cliente, "Excluir pedido" só sem pagamento (o orçamento volta a aprovado para ser editado). Com pagamento, continua "Cancelar".
+- **Servidor:** apagar orçamento/pedido passou a exigir permissão própria (antes bastava poder gravar orçamento, o que incluía a função Comercial e a de Cliente). Exclusão no modo sem banco agora remove de verdade.
+- Testes: 64 núcleo (3 novos), 33 navegador (3 novos), 19 Cloudflare (exclusão negada ao Comercial).
+
 ## 2026-12-11 (2): fotos reais no link, lembrete de orçamento, pedido mais curto
 - **Fotos reais da DN no link do cliente:** 14 fotos de trabalhos enviadas pelo proprietário, separadas por serviço (vidro traseiro 2, perfurado 2, vinil 6, recortado 3, papel de parede 1). Cada cartão de serviço mostra a foto do seu tipo (o desenho continua para serviço sem foto) e o passo 1 ganhou a faixa "Trabalhos que já fizemos" (rola de lado no celular; grade de 12 no computador). Fotos em WebP de até 800 px, 20 a 80 KB cada, carregadas só quando aparecem, **sem os dados de GPS** das fotos originais. Ficaram de fora: uma foto noturna de baixa qualidade, duas duplicadas e três com personagem/marca de terceiros ou placa de carro visível.
 - **Lembrete de orçamento sem resposta (R6e):** item no Painel, filtro "Lembrar o cliente" na lista, aviso "sem resposta há N dias" na linha e cartão no orçamento com o botão "Lembrar o cliente no WhatsApp" (mensagem pronta; registra no histórico sem mudar o status).

@@ -73,12 +73,15 @@
           <div class="b" style="margin-top:3px">${cust ? cust.name : '—'}</div>
           ${cust ? h`<div class="muted t-xs">${cust.document ? D.formatDocument(cust.document) + ' · ' : ''}${cust.phone ? D.formatPhone(cust.phone) : cust.email || ''}</div>` : ''}
         </div>
-        ${cust ? h`<button class="btn btn-s" data-act="open-cust" data-id="${cust.id}">Ficha</button>` : ''}</div>
+        <div class="row" style="gap:6px;flex:none">
+          ${cust && S.can('customer.manage') ? h`<button class="btn btn-s" data-act="cust-edit" data-id="${cust.id}">${icon('edit', 13)}Editar</button>` : ''}
+          ${cust ? h`<button class="btn btn-s" data-act="open-cust" data-id="${cust.id}">Ficha</button>` : ''}</div></div>
         <div class="hr"></div>
         <div class="grid g2" style="gap:10px">
           <div><div class="muted t-xs">Prazo prometido</div><div class="b t-s">${o.promisedDate ? UI.dateBR(o.promisedDate) : '—'}</div></div>
           <div><div class="muted t-xs">Local</div><div class="b t-s">${o.travelZoneName || 'a combinar'}</div></div>
         </div>
+        ${S.can('order.manage') && ['delivered', 'cancelled'].indexOf(o.status) < 0 ? h`<button class="btn btn-s" style="margin-top:12px" data-act="o-data" data-id="${o.id}">${icon('clock', 14)}Mudar data da instalação</button>` : ''}
       </div></section>
 
       <section class="sec">
@@ -126,7 +129,14 @@
           return h`<li><b>${ev.label || (ev.from + ' → ' + ev.to)}</b>
             <div class="w">${UI.dateTimeBR(ev.at)} · ${(Rbac.ROLES[ev.actorRole] && Rbac.ROLES[ev.actorRole].label) || ev.actorRole || 'sistema'}</div>
             ${ev.note ? h`<div class="t-xs" style="margin-top:3px">${ev.note}</div>` : ''}</li>`;
-        })}</ul></div></section>` : ''}`;
+        })}</ul></div></section>` : ''}
+
+      ${S.can('order.delete') ? h`<section class="sec"><div class="zona-perigo">
+        ${pays.length
+          ? h`<p class="muted t-s">Este pedido tem pagamento registrado, então não pode ser excluído (o dinheiro precisa continuar no histórico). Use "Cancelar".</p>`
+          : h`<button class="btn btn-d btn-blk" data-act="o-excluir" data-id="${o.id}">${icon('trash', 14)}Excluir pedido</button>
+            <p class="muted t-xs" style="margin-top:6px">Para pedido de teste ou feito por engano. O orçamento ${o.quoteNumber || ''} volta a "aprovado" e pode ser editado.</p>`}
+      </div></section>` : ''}`;
   };
 
   function orderItemCard(o, it, showCost) {
@@ -259,6 +269,57 @@
       await S.audit('payment.record', 'order', o.id, 'Pagamento ' + D.formatBRL(cents) + ' (' + pay.method + ') em ' + o.number);
       s.close(); UI.toast('Pagamento registrado.', 'ok'); App.render();
     };
+  });
+
+  App.on('o-data', function (el) {
+    try { S.assertCan('order.manage'); } catch (e) { return UI.toast(e.message, 'bad'); }
+    var o = S.orderById(el.getAttribute('data-id'));
+    if (!o) return;
+    var s = UI.sheet({
+      title: 'Data da instalação', subtitle: o.number,
+      body: h`<div class="fld"><label for="od">Nova data</label>
+        <input id="od" type="date" value="${o.promisedDate ? String(o.promisedDate).slice(0, 10) : ''}">
+        <div class="hint">Fica no histórico do pedido. Em branco: "a combinar".</div></div>`,
+      footerHtml: h`<button class="btn" data-sheet-close>Cancelar</button><button class="btn btn-p" data-save>Salvar data</button>`
+    });
+    s.foot.querySelector('[data-save]').onclick = async function () {
+      var v = s.body.querySelector('#od').value;
+      if (v && !/^\d{4}-\d{2}-\d{2}$/.test(v)) return UI.toast('Data inválida.', 'bad');
+      var antes = o.promisedDate ? UI.dateBR(o.promisedDate) : 'a combinar';
+      var next = JSON.parse(JSON.stringify(o));
+      next.promisedDate = v ? new Date(v + 'T12:00:00').toISOString() : null;
+      var depois = next.promisedDate ? UI.dateBR(next.promisedDate) : 'a combinar';
+      next.events = (next.events || []).concat([{ at: new Date().toISOString(), from: o.status, to: o.status, kind: 'data',
+        actorId: S.state.me.id, actorRole: S.state.role, note: antes + ' → ' + depois, label: 'Data da instalação alterada' }]);
+      try {
+        await S.saveEntity('order', next, false);
+        await S.audit('order.date', 'order', o.id, o.number + ': data ' + antes + ' → ' + depois);
+        s.close(); UI.toast('Data salva.', 'ok'); App.render();
+      } catch (err) { UI.toast(err.message, 'bad'); }
+    };
+  });
+
+  App.on('o-excluir', async function (el) {
+    try { S.assertCan('order.delete'); } catch (e) { return UI.toast(e.message, 'bad'); }
+    var o = S.orderById(el.getAttribute('data-id'));
+    if (!o) return;
+    if (S.paymentsOfOrder(o.id).length) return UI.toast('Pedido com pagamento registrado não pode ser excluído. Use "Cancelar".', 'bad', 7000);
+    var cust = S.customerById(o.customerId);
+    var ok = await UI.confirm({ title: 'Excluir ' + o.number + '?',
+      message: 'O pedido' + (cust ? ' de ' + cust.name : '') + ' (' + D.formatBRL(o.grandTotalCents || 0) + ') sai da lista para sempre.'
+        + (o.quoteNumber ? ' O orçamento ' + o.quoteNumber + ' volta a "aprovado" e pode ser editado.' : '') + ' Não tem como desfazer.',
+      danger: true, confirmLabel: 'Excluir pedido', cancelLabel: 'Voltar' });
+    if (!ok) return;
+    try {
+      await S.deleteEntity('order', o.id);
+      var q = o.quoteId ? S.quoteById(o.quoteId) : null;
+      if (q && q.status === 'converted') {
+        await S.saveEntity('quote', Workflow.desfazerConversao(q, o.number, { role: S.state.role, actorId: S.state.me.id, now: new Date().toISOString() }), false);
+      }
+      await S.audit('order.delete', 'order', o.id, o.number + ' excluído (' + o.status + ', ' + D.formatBRL(o.grandTotalCents || 0) + (cust ? ', ' + cust.name : '') + ')');
+      UI.toast(o.number + ' excluído.', 'ok');
+      if (q) App.go('quotes', q.id); else App.go('orders');
+    } catch (err) { UI.toast('Não consegui excluir: ' + err.message, 'bad', 7000); }
   });
 
   App.on('o-occ', function (el) {

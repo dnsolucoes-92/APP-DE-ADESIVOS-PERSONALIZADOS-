@@ -47,6 +47,13 @@ export const WRITE_PERMS = {
   audit: null // qualquer pessoa autenticada acrescenta; ninguém altera nem apaga
 };
 
+/* Apagar é mais restrito que gravar: orçamento e pedido só com permissão
+ * própria (proprietário e administrador). As demais seguem WRITE_PERMS. */
+export const DELETE_PERMS = {
+  quotes: ['quote.delete'],
+  orders: ['order.delete']
+};
+
 const ID_RE = /^[A-Za-z0-9_.:-]{1,120}$/;
 const MAX_DOC_BYTES = 512 * 1024;
 const COOKIE = 'dn_s';
@@ -215,7 +222,8 @@ export function mergeCounters(atual, novo) {
 
 async function deleteDoc(env, me, col, id) {
   if (col === 'audit') return fail(403, 'AUDIT_APPEND_ONLY', 'Auditoria não pode ser apagada.');
-  if (!canWrite(me.role, col)) return fail(403, 'PERMISSION_DENIED', `A função "${me.role}" não pode apagar em "${col}".`);
+  const podeApagar = DELETE_PERMS[col] ? DELETE_PERMS[col].some((p) => Rbac.can(me.role, p)) : canWrite(me.role, col);
+  if (!podeApagar) return fail(403, 'PERMISSION_DENIED', `A função "${me.role}" não pode apagar em "${col}".`);
   await env.DB.prepare('DELETE FROM docs WHERE col = ?1 AND id = ?2').bind(col, id).run();
   return json(200, { ok: true });
 }

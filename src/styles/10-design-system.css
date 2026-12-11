@@ -335,3 +335,6 @@ fieldset{border:0;margin:0;padding:0}
 .lembrete-on{border-left:4px solid var(--warn);background:var(--warn-soft)}
 .o-outras{margin-top:4px}
 .o-outras summary{cursor:pointer;font-size:13px;color:var(--ink-3);padding:6px 2px}
+/* editar e excluir orçamento/pedido */
+.q-editar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;border-left:4px solid var(--brand)}
+.zona-perigo{margin-top:8px;padding-top:16px;border-top:1px dashed var(--line)}

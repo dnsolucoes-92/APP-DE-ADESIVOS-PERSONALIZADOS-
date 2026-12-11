@@ -521,6 +521,97 @@ test('gestor: pedido em instalação tem um botão principal; etapas raras ficam
   await ctx.close();
 });
 
+/* ---------------- 2026-12-11: editar e excluir orçamento e pedido ---------------- */
+const confirmar = async (page, rotulo) => { await page.locator('.sheet-f button', { hasText: rotulo }).click(); };
+
+test('gestor: orçamento de teste sem cliente e sem item pode ser excluído (só pelo dono)', async () => {
+  const seed = seedGestor();
+  delete seed['quotes/q1'].customerId;
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed }), viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  await page.evaluate(() => App.go('quotes', 'q1'));
+  await page.locator('[data-act="q-cust"]', { hasText: 'Definir cliente' }).waitFor();
+  await page.locator('[data-act="q-excluir"]').click();
+  assert.match(await page.locator('.sheet').innerText(), /Excluir ORC-2026-0001\?[\s\S]*Não tem como desfazer/);
+  await confirmar(page, 'Excluir orçamento');
+  await page.waitForFunction(() => !Store.quoteById('q1'));
+  await page.waitForFunction(() => location.hash === '#/quotes');
+  assert.equal(await page.locator('.list .item').count(), 0);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+
+  const sv = seedGestor();
+  sv['memberships/u_venda'] = { id: 'u_venda', organizationId: 'org_dn', role: 'sales' };
+  const v = await abrir({ stub: platformStub({ seed: sv, isOwner: false, userId: 'u_venda' }), viewport: { width: 390, height: 844 } });
+  await v.page.waitForFunction(() => window.Store && window.Store.state.ready);
+  assert.equal(await v.page.evaluate(() => Store.state.role), 'sales');
+  await v.page.evaluate(() => App.go('quotes', 'q1'));
+  await v.page.locator('h1', { hasText: 'ORC-2026-0001' }).waitFor();
+  assert.equal(await v.page.locator('[data-act="q-excluir"]').count(), 0, 'Comercial não vê excluir');
+  await v.ctx.close();
+});
+
+test('gestor: orçamento enviado vira edição; troca nome do cliente e datas; tudo no histórico', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedLembrete() }), viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  await page.evaluate(() => App.go('quotes', 'q3'));
+  await page.locator('[data-act="q-editar"]').click();
+  await confirmar(page, 'Editar');
+  await page.waitForFunction(() => Store.quoteById('q3').status === 'draft');
+  // nome do cliente
+  await page.locator('[data-act="q-cust-edit"]').click();
+  const nome = page.locator('.sheet input').first();
+  await nome.fill('Ana Souza Lima');
+  await page.locator('.sheet-f .btn-p').click();
+  await page.waitForFunction(() => Store.customerById('c_ana').name === 'Ana Souza Lima');
+  // datas
+  await page.locator('[data-act="q-datas"]').click();
+  await page.fill('#qv', '2099-01-31');
+  await page.fill('#qi', '2099-01-20');
+  await confirmar(page, 'Salvar datas');
+  await page.waitForFunction(() => Store.quoteById('q3').installDate === '2099-01-20');
+  const txt = await page.locator('main, #app').first().innerText();
+  assert.match(txt, /Ana Souza Lima/);
+  assert.match(txt, /Instalação\s*20\/01\/2099/);
+  assert.match(txt, /Validade\s*31\/01\/2099/);
+  assert.match(await page.locator('.tl').innerText(), /Reaberto para edição/);
+  // em rascunho, os itens se editam pelo catálogo (Adicionar) e pelos botões de cada item
+  assert.equal(await page.locator('[data-nav="catalog"]', { hasText: 'Adicionar' }).count(), 1);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
+test('gestor: pedido sem pagamento muda de data e pode ser excluído; o orçamento volta a aprovado', async () => {
+  const seed = seedLembrete();
+  seed['quotes/q2'].status = 'converted';
+  seed['quotes/q2'].orderId = 'o1';
+  seed['orders/o1'].quoteId = 'q2';
+  seed['orders/o2'] = Object.assign({}, seed['orders/o1'], { id: 'o2', number: 'OS-2026-0002', quoteId: null, quoteNumber: null });
+  seed['payments/pay1'] = { id: 'pay1', organizationId: 'org_dn', orderId: 'o2', amountCents: 1000, at: new Date().toISOString(), method: 'pix' };
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed }), viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  // com pagamento: não exclui
+  await page.evaluate(() => App.go('orders', 'o2'));
+  await page.locator('.zona-perigo').waitFor();
+  assert.equal(await page.locator('[data-act="o-excluir"]').count(), 0);
+  assert.match(await page.locator('.zona-perigo').innerText(), /tem pagamento registrado/);
+  // sem pagamento: muda a data e exclui
+  await page.evaluate(() => App.go('orders', 'o1'));
+  await page.locator('[data-act="o-data"]').click();
+  await page.fill('#od', '2099-02-10');
+  await confirmar(page, 'Salvar data');
+  await page.waitForFunction(() => String(Store.orderById('o1').promisedDate).startsWith('2099-02-10'));
+  assert.match(await page.locator('.tl').innerText(), /Data da instalação alterada/);
+  await page.locator('[data-act="o-excluir"]').click();
+  await confirmar(page, 'Excluir pedido');
+  await page.waitForFunction(() => !Store.orderById('o1'));
+  await page.waitForFunction(() => Store.quoteById('q2').status === 'approved');
+  await page.locator('[data-act="q-editar"]').waitFor();
+  assert.match(await page.locator('.tl').innerText(), /OS-2026-0001 excluído/);
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
 /* ---------------- decisões do proprietário de 2026-12-06 (I-05 e M-03) ---------------- */
 function tabelaDecidida(t) {
   t.travel.defaultMode = 'embedded';

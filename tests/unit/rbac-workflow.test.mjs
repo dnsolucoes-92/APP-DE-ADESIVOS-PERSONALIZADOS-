@@ -156,3 +156,32 @@ test('pedido: caminho curto agendar → instalar → concluir → finalizar', ()
   assert.equal(Workflow.evaluate('order', o, 'ready', 'production').allowed, true);
   assert.equal(Workflow.evaluate('order', o, 'in_review', 'owner').allowed, true, 'etapa rara continua valendo');
 });
+
+test('editar: qualquer orçamento que não virou pedido reabre como rascunho, com histórico', () => {
+  for (const st of ['sent', 'pending_approval', 'approved', 'rejected', 'expired', 'pending_review']) {
+    const q = { status: st, events: [] };
+    const r = Workflow.reabrirParaEditar(q, { now: '2026-12-11T10:00:00.000Z', role: 'owner' });
+    assert.equal(r.status, 'draft', st);
+    assert.equal(r.events.at(-1).label, 'Reaberto para edição');
+    assert.equal(q.status, st, 'não muta o original');
+  }
+  assert.equal(Workflow.reabrirParaEditar({ status: 'draft', events: [] }).events.length, 0, 'rascunho não ganha evento');
+  assert.throws(() => Workflow.reabrirParaEditar({ status: 'converted' }), /virou pedido/);
+});
+
+test('excluir orçamento e pedido: só proprietário e administrador', () => {
+  for (const [role, pode] of [['owner', true], ['admin', true], ['sales', false], ['production', false], ['customer', false]]) {
+    assert.equal(Rbac.can(role, 'quote.delete'), pode, role);
+    assert.equal(Rbac.can(role, 'order.delete'), pode, role);
+  }
+});
+
+test('pedido excluído devolve o orçamento a aprovado, sem o vínculo', () => {
+  const q = { status: 'converted', orderId: 'o1', orderNumber: 'OS-2026-0001', events: [] };
+  const r = Workflow.desfazerConversao(q, 'OS-2026-0001', { now: '2026-12-11T10:00:00.000Z', role: 'owner' });
+  assert.equal(r.status, 'approved');
+  assert.equal(r.orderId, undefined);
+  assert.match(r.events.at(-1).label, /OS-2026-0001 excluído/);
+  assert.equal(q.status, 'converted');
+  assert.equal(Workflow.desfazerConversao({ status: 'draft', events: [] }, 'x').status, 'draft');
+});

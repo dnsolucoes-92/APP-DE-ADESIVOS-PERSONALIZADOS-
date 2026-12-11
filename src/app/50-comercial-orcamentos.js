@@ -277,6 +277,7 @@ var Commerce = (function () {
       .filter(function (x) {
         if (x.t.to === 'pending_review' && S.can('quote.send')) return false;
         if (q.status === 'sent' && x.t.to === 'pending_approval') return false;
+        if (x.t.to === 'draft') return false; /* vira o botão "Editar orçamento" */
         return true;
       });
 
@@ -290,6 +291,12 @@ var Commerce = (function () {
       ${q.needsManualReview ? h`<div class="sec">${UI.note('warn', 'Há item que depende de valor definido pela equipe. O orçamento não pode ser enviado assim.', 'Falta valor')}</div>` : ''}
       ${(q.items || []).some(function (it) { return it.ruleValidated === false; }) ? h`<div class="sec">${UI.note('warn', 'Itens precificados com tabela marcada como não validada.', 'Custo de referência')}</div>` : ''}
 
+      ${!editable && q.status !== 'converted' && S.can('quote.create') ? h`<section class="sec"><div class="card card-p q-editar">
+        <div style="min-width:0"><b>Precisa mudar algo?</b>
+          <div class="muted t-s">Cliente, itens, datas e valores se alteram com o orçamento em edição. Depois é só enviar de novo.</div></div>
+        <button class="btn btn-p" data-act="q-editar" data-id="${q.id}">${icon('edit', 14)}Editar orçamento</button>
+      </div></section>` : ''}
+
       <section class="sec">
         <div class="card card-p">
           <div class="spread">
@@ -298,14 +305,18 @@ var Commerce = (function () {
               <div class="b" style="margin-top:3px">${cust ? cust.name : 'Não definido'}</div>
               ${cust ? h`<div class="muted t-xs">${cust.document ? D.formatDocument(cust.document) + ' · ' : ''}${cust.phone ? D.formatPhone(cust.phone) : cust.email || ''}</div>` : ''}
             </div>
-            ${S.can('quote.create') && editable ? h`<button class="btn btn-s" data-act="q-cust" data-id="${q.id}">${cust ? 'Trocar' : 'Definir'}</button>` : ''}
+            ${S.can('quote.create') && editable ? h`<div class="row" style="gap:6px;flex:none">
+              ${cust && S.can('customer.manage') ? h`<button class="btn btn-s" data-act="q-cust-edit" data-id="${q.id}">${icon('edit', 13)}Editar</button>` : ''}
+              <button class="btn btn-s ${cust ? '' : 'btn-p'}" data-act="q-cust" data-id="${q.id}">${cust ? 'Trocar' : 'Definir cliente'}</button></div>` : ''}
           </div>
           <div class="hr"></div>
-          <div class="grid g2" style="gap:10px">
+          <div class="grid g3" style="gap:10px">
             <div><div class="muted t-xs">Validade</div><div class="b t-s">${UI.dateBR(q.validUntil)}</div></div>
+            <div><div class="muted t-xs">Instalação</div><div class="b t-s">${q.installDate ? UI.dateBR(q.installDate) : 'a combinar'}</div></div>
             <div><div class="muted t-xs">Prazo</div><div class="b t-s">${maxLead(q)
               ? maxLead(q) + ' dia' + (maxLead(q) === 1 ? '' : 's') + ' úteis' : '—'}</div></div>
           </div>
+          ${editable && S.can('quote.create') ? h`<button class="btn btn-s" style="margin-top:12px" data-act="q-datas" data-id="${q.id}">${icon('clock', 14)}Alterar datas</button>` : ''}
         </div>
       </section>
 
@@ -377,7 +388,20 @@ var Commerce = (function () {
           return h`<li><b>${ev.label || (ev.from + ' → ' + ev.to)}</b>
             <div class="w">${UI.dateTimeBR(ev.at)} · ${(Rbac.ROLES[ev.actorRole] && Rbac.ROLES[ev.actorRole].label) || ev.actorRole || 'sistema'}</div>
             ${ev.note ? h`<div class="t-xs" style="margin-top:3px">${ev.note}</div>` : ''}</li>`;
-        })}</ul></div></section>` : ''}`;
+        })}</ul></div></section>` : ''}
+
+      ${S.can('quote.delete') ? h`<section class="sec"><div class="zona-perigo">
+        ${pedidoDoOrcamento(q)
+          ? h`<p class="muted t-s">Este orçamento virou o pedido ${pedidoDoOrcamento(q).number}. Para excluir, exclua o pedido primeiro.</p>`
+          : h`<button class="btn btn-d btn-blk" data-act="q-excluir" data-id="${q.id}">${icon('trash', 14)}Excluir orçamento</button>
+            <p class="muted t-xs" style="margin-top:6px">Some da lista para sempre. Use para orçamento de teste ou que não vale mais.</p>`}
+      </div></section>` : ''}`;
+  }
+
+  /* pedido que nasceu deste orçamento e ainda existe */
+  function pedidoDoOrcamento(q) {
+    if (q.status !== 'converted') return null;
+    return S.state.orders.filter(function (o) { return o.quoteId === q.id || (q.orderId && o.id === q.orderId); })[0] || null;
   }
 
   /* Orçamento parado esperando o cliente: um toque abre o WhatsApp com um
@@ -699,6 +723,79 @@ var Commerce = (function () {
     };
   });
 
+  App.on('q-editar', async function (el) {
+    try { S.assertCan('quote.create'); } catch (e) { return UI.toast(e.message, 'bad'); }
+    var q = S.quoteById(el.getAttribute('data-id'));
+    if (!q) return;
+    var avisos = {
+      approved: ' A aprovação do cliente fica no histórico; depois de editar, registre a aprovação de novo.',
+      sent: ' Depois de editar, envie de novo ao cliente.',
+      pending_approval: ' Depois de editar, envie de novo ao cliente.'
+    };
+    var ok = await UI.confirm({ title: 'Editar ' + q.number + '?',
+      message: 'O orçamento volta para rascunho para você mudar cliente, itens, datas e valores.' + (avisos[q.status] || ''),
+      confirmLabel: 'Editar', cancelLabel: 'Voltar' });
+    if (!ok) return;
+    try {
+      var next = Workflow.reabrirParaEditar(q, { role: S.state.role, actorId: S.state.me.id, now: new Date().toISOString() });
+      await S.saveEntity('quote', next, false);
+      await S.audit('quote.reopen', 'quote', q.id, q.number + ': reaberto para edição (' + q.status + ' → draft)');
+      UI.toast('Orçamento em edição.', 'ok'); App.render();
+    } catch (err) { UI.toast(err.message, 'bad'); }
+  });
+
+  App.on('q-cust-edit', function (el) {
+    var q = S.quoteById(el.getAttribute('data-id'));
+    var c = q && S.customerById(q.customerId);
+    if (!c) return;
+    Commerce.customerForm(c, function () { App.render(); });
+  });
+
+  App.on('q-datas', function (el) {
+    try { S.assertCan('quote.create'); } catch (e) { return UI.toast(e.message, 'bad'); }
+    var q = S.quoteById(el.getAttribute('data-id'));
+    if (!q) return;
+    var s = UI.sheet({
+      title: 'Datas do orçamento', subtitle: q.number,
+      body: h`<div class="fld"><label for="qv">Válido até</label>
+          <input id="qv" type="date" value="${String(q.validUntil || '').slice(0, 10)}"></div>
+        <div class="fld"><label for="qi">Data da instalação (opcional)</label>
+          <input id="qi" type="date" value="${String(q.installDate || '').slice(0, 10)}">
+          <div class="hint">Fica no orçamento e já vem preenchida quando ele virar pedido. Em branco: "a combinar".</div></div>`,
+      footerHtml: h`<button class="btn" data-sheet-close>Cancelar</button><button class="btn btn-p" data-save>Salvar datas</button>`
+    });
+    s.foot.querySelector('[data-save]').onclick = async function () {
+      var v = s.body.querySelector('#qv').value, inst = s.body.querySelector('#qi').value;
+      var dataOk = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(x); };
+      if (!dataOk(v)) return UI.toast('Informe até quando o orçamento vale.', 'bad');
+      if (inst && !dataOk(inst)) return UI.toast('Data da instalação inválida.', 'bad');
+      var antes = (q.validUntil ? String(q.validUntil).slice(0, 10) : '—') + ' / ' + (q.installDate || 'a combinar');
+      q.validUntil = v;
+      q.installDate = inst || null;
+      await S.saveEntity('quote', q, false);
+      await S.audit('quote.dates', 'quote', q.id, q.number + ': datas ' + antes + ' → ' + v + ' / ' + (inst || 'a combinar'));
+      s.close(); UI.toast('Datas salvas.', 'ok'); App.render();
+    };
+  });
+
+  App.on('q-excluir', async function (el) {
+    try { S.assertCan('quote.delete'); } catch (e) { return UI.toast(e.message, 'bad'); }
+    var q = S.quoteById(el.getAttribute('data-id'));
+    if (!q) return;
+    if (pedidoDoOrcamento(q)) return UI.toast('Este orçamento virou pedido. Exclua o pedido primeiro.', 'bad');
+    var cust = S.customerById(q.customerId);
+    var ok = await UI.confirm({ title: 'Excluir ' + q.number + '?',
+      message: 'O orçamento' + (cust ? ' de ' + cust.name : '') + ' (' + D.formatBRL(q.grandTotalCents || 0) + ') sai da lista para sempre. O cadastro do cliente continua. Não tem como desfazer.',
+      danger: true, confirmLabel: 'Excluir orçamento', cancelLabel: 'Voltar' });
+    if (!ok) return;
+    try {
+      await S.deleteEntity('quote', q.id);
+      await S.audit('quote.delete', 'quote', q.id, q.number + ' excluído (' + q.status + ', ' + D.formatBRL(q.grandTotalCents || 0) + (cust ? ', ' + cust.name : '') + ')');
+      UI.toast(q.number + ' excluído.', 'ok');
+      App.go('quotes');
+    } catch (err) { UI.toast('Não consegui excluir: ' + err.message, 'bad', 7000); }
+  });
+
   App.on('q-note', function (el) {
     try { S.assertCan('quote.create'); } catch (e) { return UI.toast(e.message, 'bad'); }
     var q = S.quoteById(el.getAttribute('data-id'));
@@ -767,7 +864,7 @@ var Commerce = (function () {
       title: 'Converter em pedido', subtitle: q.number + ' · ' + D.formatBRL(q.grandTotalCents || 0),
       body: h`${UI.note('info', 'O pedido guarda uma cópia congelada das condições aprovadas. Alterar o orçamento depois não altera o pedido.')}
         <div class="fld" style="margin-top:16px"><label for="pd">Prazo prometido</label>
-          <input id="pd" type="date" value="${new Date(UI.addDaysIso(UI.todayIso(), lead || 3)).toISOString().slice(0, 10)}">
+          <input id="pd" type="date" value="${q.installDate ? String(q.installDate).slice(0, 10) : new Date(UI.addDaysIso(UI.todayIso(), lead || 3)).toISOString().slice(0, 10)}">
           <div class="hint">Maior prazo entre os itens: ${lead || 3} dias.</div></div>
         <div class="fld"><label for="dp">Sinal exigido para entrar em produção (%)</label>
           <input id="dp" type="number" min="0" max="100" step="5" value="${(terms.depositBps || 0) / 100}">
@@ -817,6 +914,7 @@ var Commerce = (function () {
     buildItem: buildItem, recalcTotals: recalcTotals, addItemToQuote: addItemToQuote, routeItem: routeItem, replaceItem: replaceItem,
     quoteRow: quoteRow, orderRow: orderRow, viewQuotes: viewQuotes, viewQuote: viewQuote,
     itemValue: itemValue, maxLead: maxLead, findItem: findItem, specOf: specOf, cmText: cmText, ruleOf: ruleOf,
+    pedidoDoOrcamento: pedidoDoOrcamento,
     viewOrders: null, viewOrder: null, viewCustomers: null, viewCustomer: null, customerForm: null
   };
 })();

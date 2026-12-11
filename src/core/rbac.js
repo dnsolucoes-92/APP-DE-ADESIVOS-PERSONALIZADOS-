@@ -31,6 +31,8 @@
     'order.manage': 'Editar condições comerciais do pedido',
     'order.status': 'Avançar status do pedido',
     'order.cancel': 'Cancelar pedido',
+    'quote.delete': 'Excluir orçamento',
+    'order.delete': 'Excluir pedido sem pagamento',
     'production.read': 'Ver fila de produção',
     'production.update': 'Atualizar etapas e ocorrências',
     'artwork.upload': 'Enviar arte',
@@ -57,7 +59,7 @@
       description: 'Opera tudo, menos trocar regra de preço e mexer em usuários.',
       permissions: ['product.read', 'product.manage', 'price_rule.read', 'cost.view', 'customer.read', 'customer.manage',
         'customer.pii.view', 'quote.read', 'quote.create', 'quote.send', 'quote.discount', 'quote.approve', 'quote.convert',
-        'order.read', 'order.manage', 'order.status', 'order.cancel', 'production.read', 'production.update',
+        'order.read', 'order.manage', 'order.status', 'order.cancel', 'quote.delete', 'order.delete', 'production.read', 'production.update',
         'artwork.upload', 'artwork.approve', 'artwork.download', 'payment.record', 'report.view', 'audit.read']
     },
     sales: {

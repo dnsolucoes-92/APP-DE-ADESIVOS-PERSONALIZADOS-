@@ -92,7 +92,14 @@ var Store = (function () {
   }
 
   async function docDel(path) {
-    if (!db) { delete mem[pathKey(path)]; return; }
+    if (!db) {
+      delete mem[pathKey(path)];
+      /* coleções em memória ficam em lista (colSet): tira dela também */
+      var cut = String(path).lastIndexOf('/');
+      var arr = cut > 0 ? mem[pathKey(path.slice(0, cut))] : null;
+      if (Array.isArray(arr)) for (var i = arr.length - 1; i >= 0; i--) if (arr[i].id === path.slice(cut + 1)) arr.splice(i, 1);
+      return;
+    }
     await withTimeout(db.doc(path).delete(), 15000, 'exclusão de ' + path);
   }
 

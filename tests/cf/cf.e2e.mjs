@@ -207,6 +207,12 @@ test('equipe: o proprietário cria um acesso de Comercial; o servidor barra o qu
   assert.equal((await api(novo.code, 'GET', 'people')).status, 403);
   // o que a função pode: cliente
   assert.equal((await api(novo.code, 'PUT', 'doc/customers/c_venda', { id: 'c_venda', name: 'Da venda' })).status, 200);
+  // excluir orçamento/pedido é só do proprietário e do administrador, mesmo para quem grava orçamento
+  assert.equal((await api(novo.code, 'PUT', 'doc/quotes/q_venda', { id: 'q_venda', status: 'draft', items: [] })).status, 200);
+  assert.equal((await api(novo.code, 'DELETE', 'doc/quotes/q_venda')).status, 403);
+  assert.equal((await api(novo.code, 'DELETE', 'doc/orders/o_qualquer')).status, 403);
+  assert.equal((await api(w.ownerCode, 'DELETE', 'doc/quotes/q_venda')).status, 200);
+  assert.equal((await api(w.ownerCode, 'GET', 'doc/quotes/q_venda')).body.exists, false);
   // auditoria: autor forjado é trocado pelo autenticado; alterar e apagar são recusados
   await api(novo.code, 'PUT', 'doc/audit/a_teste', { id: 'a_teste', actorId: 'u_forjado' });
   assert.equal((await api(w.ownerCode, 'GET', 'doc/audit/a_teste')).body.data.actorId, novo.userId);

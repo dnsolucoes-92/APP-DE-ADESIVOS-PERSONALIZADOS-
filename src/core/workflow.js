@@ -230,6 +230,42 @@
     return next;
   }
 
+  // Editar um orçamento que já saiu do rascunho: volta para rascunho (onde
+  // cliente, itens, datas e valores se alteram) e fica no histórico.
+  // Orçamento que já virou pedido não reabre: o pedido é a cópia que vale.
+  function reabrirParaEditar(quote, ctx) {
+    ctx = ctx || {};
+    if (!quote || quote.status === 'converted') {
+      var e = new Error('Este orçamento já virou pedido. Altere o pedido, ou exclua o pedido para editar o orçamento.');
+      e.code = 'TRANSITION_REJECTED'; throw e;
+    }
+    var next = JSON.parse(JSON.stringify(quote));
+    if (quote.status === 'draft') return next;
+    next.status = 'draft';
+    next.events = (next.events || []).concat([{
+      at: ctx.now || null, from: quote.status, to: 'draft', kind: 'reabertura',
+      actorId: ctx.actorId || null, actorRole: ctx.role || null, note: '',
+      label: 'Reaberto para edição'
+    }]);
+    return next;
+  }
+
+  // Pedido excluído (só sem pagamento): o orçamento de origem deixa de ser
+  // "virou pedido" e volta a aprovado, para poder ser editado ou convertido.
+  function desfazerConversao(quote, orderNumber, ctx) {
+    ctx = ctx || {};
+    var next = JSON.parse(JSON.stringify(quote));
+    if (quote.status !== 'converted') return next;
+    next.status = 'approved';
+    delete next.orderId; delete next.orderNumber;
+    next.events = (next.events || []).concat([{
+      at: ctx.now || null, from: 'converted', to: 'approved', kind: 'pedido-excluido',
+      actorId: ctx.actorId || null, actorRole: ctx.role || null, note: '',
+      label: 'Pedido ' + (orderNumber || '') + ' excluído: orçamento volta a aprovado'
+    }]);
+    return next;
+  }
+
   // Numeração sequencial legível por ano, por organização.
   function nextNumber(prefix, year, lastSeq) {
     var seq = (Number.isInteger(lastSeq) ? lastSeq : 0) + 1;
@@ -242,6 +278,7 @@
     GUARDS: GUARDS,
     listTransitions: listTransitions, evaluate: evaluate, apply: apply,
     isExpired: isExpired, nextNumber: nextNumber,
-    LEMBRETE_DIAS: LEMBRETE_DIAS, diasSemResposta: diasSemResposta, registrarLembrete: registrarLembrete
+    LEMBRETE_DIAS: LEMBRETE_DIAS, diasSemResposta: diasSemResposta, registrarLembrete: registrarLembrete,
+    reabrirParaEditar: reabrirParaEditar, desfazerConversao: desfazerConversao
   };
 });
