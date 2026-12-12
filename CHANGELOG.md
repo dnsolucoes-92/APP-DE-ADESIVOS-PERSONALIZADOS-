@@ -5,7 +5,7 @@
 - **Pedido:** "Mudar data da instalação" (no histórico), editar o cliente, "Excluir pedido" só sem pagamento (o orçamento volta a aprovado para ser editado). Com pagamento, continua "Cancelar".
 - **Servidor:** apagar orçamento/pedido passou a exigir permissão própria (antes bastava poder gravar orçamento, o que incluía a função Comercial e a de Cliente). Exclusão no modo sem banco agora remove de verdade.
 - Testes: 64 núcleo (3 novos), 33 navegador (3 novos), 19 Cloudflare (exclusão negada ao Comercial).
-- **Homologação publicada** (versão `0313a741`), conferência 8 de 8.
+- **Publicado com autorização do proprietário:** homologação (versão `0313a741`) e produção (versão `ad6629bc`), conferência 8 de 8 nas duas.
 
 ## 2026-12-11 (2): fotos reais no link, lembrete de orçamento, pedido mais curto
 - **Fotos reais da DN no link do cliente:** 14 fotos de trabalhos enviadas pelo proprietário, separadas por serviço (vidro traseiro 2, perfurado 2, vinil 6, recortado 3, papel de parede 1). Cada cartão de serviço mostra a foto do seu tipo (o desenho continua para serviço sem foto) e o passo 1 ganhou a faixa "Trabalhos que já fizemos" (rola de lado no celular; grade de 12 no computador). Fotos em WebP de até 800 px, 20 a 80 KB cada, carregadas só quando aparecem, **sem os dados de GPS** das fotos originais. Ficaram de fora: uma foto noturna de baixa qualidade, duas duplicadas e três com personagem/marca de terceiros ou placa de carro visível.
