@@ -79,15 +79,6 @@
     var cab = main.querySelector('.sec-h');
     if (!cab) return;
 
-    // O aviso do artifact ("isolamento exige backend próprio") não vale aqui.
-    main.querySelectorAll('.note').forEach(function (n) {
-      if (/O que esta tela pode e não pode/.test(n.textContent)) {
-        n.outerHTML = window.UI.render(window.UI.note('ok',
-          'O servidor confere a função em toda gravação. Cada pessoa entra pelo próprio link; desativar o acesso vale na hora, em qualquer aparelho.',
-          'Nesta versão'));
-      }
-    });
-
     // "Atribuir" do artifact busca pessoas da organização no Claude. Aqui toda
     // pessoa nasce com função no "Novo acesso", e a troca de função continua
     // na lista de funções abaixo: o botão só confundiria.

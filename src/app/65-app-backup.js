@@ -35,72 +35,20 @@
     }) : null;
 
     return h`${O.backTo('Configuração')}
-      <div class="sec-h"><div><h1>Aplicativo e backup</h1><p>como abrir a ferramenta e como não perder seus dados</p></div></div>
+      <div class="sec-h"><div><h1>Backup</h1><p>uma cópia dos seus dados para guardar fora daqui</p></div></div>
 
-      ${UI.note('info', h`Esta ferramenta não vira PWA. A página roda dentro de um frame protegido da plataforma,
-        que recusa <i>service worker</i> — justamente o que o Android exige para oferecer "Instalar aplicativo".
-        O que funciona de verdade está abaixo.`, 'Por que não tem "instalar" no celular')}
-
-      <section class="sec" style="margin-top:18px">
-        <h2 style="margin-bottom:10px">No celular: atalho na tela inicial</h2>
-        <div class="card card-p">
-          <p class="t-s" style="color:var(--ink-2)">Cria um ícone na tela inicial que abre direto nesta ferramenta.
-            Não é app instalado, é atalho — precisa de internet, e seus dados ficam no banco da plataforma,
-            os mesmos que você vê no computador.</p>
-          <div style="margin-top:14px;display:grid;gap:10px">
-            <div style="padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r)">
-              <b style="font-size:13px">Android (Chrome)</b>
-              <div class="muted t-xs" style="margin-top:3px;line-height:1.45">menu de três pontos no canto → <b>Adicionar à tela inicial</b> → Adicionar</div>
-            </div>
-            <div style="padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r)">
-              <b style="font-size:13px">iPhone (Safari)</b>
-              <div class="muted t-xs" style="margin-top:3px;line-height:1.45">botão Compartilhar → <b>Adicionar à Tela de Início</b> → Adicionar</div>
-            </div>
-          </div>
-          ${UI.note('warn', h`Faça isso com <b>o navegador do celular</b>, não dentro do aplicativo da Claude:
-            de dentro do aplicativo não aparece a opção de adicionar à tela.`)}
-        </div>
-      </section>
-
-      <section class="sec" style="margin-top:18px">
-        <h2 style="margin-bottom:10px">No computador: aplicativo instalado</h2>
-        <div class="card card-p">
-          ${inst === 'unknown' ? h`<div class="row"><span class="spin"></span>
-            <span class="muted t-s">Perguntando à plataforma se este acesso instala…</span></div>` : ''}
-
-          ${inst === 'available' ? h`
-            <p class="t-s" style="color:var(--ink-2)">Este acesso instala a ferramenta como aplicativo de verdade:
-              janela própria, ícone próprio, fora do navegador. Os dados são os mesmos — é a mesma ferramenta,
-              só em outra janela.</p>
-            <button class="btn btn-p btn-blk" style="margin-top:14px" data-act="app-install">${icon('up', 15)}Instalar aplicativo</button>` : ''}
-
-          ${inst === 'installed' ? h`
-            <div class="row" style="margin-bottom:12px">${UI.badge('ok', 'instalado')}</div>
-            <button class="btn btn-p btn-blk" data-act="app-open">Abrir o aplicativo</button>` : ''}
-
-          ${inst === 'unsupported' ? h`
-            <p class="t-s" style="color:var(--ink-2)">Este acesso não instala. A instalação é oferecida pelo
-              <b>aplicativo de computador da Claude</b> (Mac, Windows ou Linux): abra esta ferramenta por lá
-              e este botão aparece. Pelo navegador ou pelo celular, não.</p>` : ''}
-        </div>
-      </section>
-
-      <section class="sec" style="margin-top:18px">
-        <h2 style="margin-bottom:10px">Backup</h2>
+      <section class="sec" style="margin-top:14px">
         ${!podeBackup ? h`<div class="card card-p">${UI.note('warn',
           'Só o proprietário baixa e restaura backup: o arquivo leva os dados de todos os clientes.')}</div>` : h`
         <div class="card card-p">
-          <p class="t-s" style="color:var(--ink-2)">Um arquivo com tudo que é seu: tabela de preços, serviços,
-            clientes, orçamentos, ordens de serviço e pagamentos. Guarde em outro lugar — no seu celular,
-            no seu e-mail, num pendrive. Dado de negócio não pode morar num lugar só.</p>
+          <p class="t-s" style="color:var(--ink-2)">Baixe de vez em quando e guarde no celular, no e-mail
+            ou num pendrive. Leva preços, serviços, clientes, orçamentos, pedidos e pagamentos.</p>
 
           <table class="brk" style="margin-top:14px">
-            <tr><td>Tabela de preços<span class="d">versões</span></td><td>${fmtInt(c.rules)}</td></tr>
-            <tr><td>Serviços</td><td>${fmtInt(c.products)}</td></tr>
             <tr><td>Clientes</td><td>${fmtInt(c.customers)}</td></tr>
             <tr><td>Orçamentos</td><td>${fmtInt(c.quotes)}</td></tr>
-            <tr><td>Ordens de serviço</td><td>${fmtInt(c.orders)}</td></tr>
-            <tr><td>Pagamentos lançados</td><td>${fmtInt(c.payments)}</td></tr>
+            <tr><td>Pedidos</td><td>${fmtInt(c.orders)}</td></tr>
+            <tr><td>Pagamentos</td><td>${fmtInt(c.payments)}</td></tr>
           </table>
 
           <div class="row" style="margin-top:14px;flex-wrap:wrap;gap:8px">
@@ -108,15 +56,37 @@
             <button class="btn" data-act="backup-pick">${icon('up', 15)}Restaurar de arquivo</button>
             <input type="file" accept="application/json,.json" data-backup-file hidden>
           </div>
-          ${!S.hasDownloads() ? UI.note('warn', 'O download não está disponível neste acesso. Abra pelo aplicativo de computador ou pelo navegador.') : ''}
-
-          ${UI.note('info', h`A restauração <b>não apaga nada</b>. Cada registro do arquivo é gravado pelo
-            identificador dele: o que não existe é criado, o que existe é atualizado, e o que está aqui e não
-            está no arquivo fica como está. A numeração de orçamento e OS só sobe, nunca volta — voltar
-            geraria número repetido. A trilha de auditoria vai no arquivo como histórico, mas não é
-            restaurada: reescrever auditoria falsifica o registro de quem fez o quê.`, 'O que a restauração faz')}
+          ${!S.hasDownloads() ? UI.note('warn', 'O download não está disponível neste acesso. Abra pelo navegador do computador.') : ''}
+          <div class="hint" style="margin-top:10px">Restaurar <b>não apaga nada</b>: cria o que falta e
+            atualiza o que já existe.</div>
         </div>`}
-      </section>`;
+      </section>
+
+      <details class="sec dash-mais">
+        <summary>Atalho na tela do celular</summary>
+        <div class="card card-p" style="margin-top:12px">
+          <p class="t-s" style="color:var(--ink-2)">Cria um ícone na tela inicial que abre direto aqui.
+            Faça pelo navegador do celular.</p>
+          <div style="margin-top:12px;display:grid;gap:10px">
+            <div style="padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r)">
+              <b style="font-size:13px">Android (Chrome)</b>
+              <div class="muted t-xs" style="margin-top:3px;line-height:1.45">menu de três pontos → <b>Adicionar à tela inicial</b></div>
+            </div>
+            <div style="padding:10px 12px;background:var(--surface-2);border:1px solid var(--line);border-radius:var(--r)">
+              <b style="font-size:13px">iPhone (Safari)</b>
+              <div class="muted t-xs" style="margin-top:3px;line-height:1.45">botão Compartilhar → <b>Adicionar à Tela de Início</b></div>
+            </div>
+          </div>
+        </div>
+      </details>
+
+      ${inst === 'available' || inst === 'installed' ? h`<section class="sec" style="margin-top:18px">
+        <h2 style="margin-bottom:10px">No computador</h2>
+        <div class="card card-p">
+          ${inst === 'available' ? h`<button class="btn btn-p btn-blk" data-act="app-install">${icon('up', 15)}Instalar aplicativo</button>` : ''}
+          ${inst === 'installed' ? h`<button class="btn btn-p btn-blk" data-act="app-open">Abrir o aplicativo</button>` : ''}
+        </div>
+      </section>` : ''}`;
   };
 
   /* ---------------- instalação ---------------- */

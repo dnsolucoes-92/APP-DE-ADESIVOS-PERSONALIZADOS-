@@ -99,35 +99,26 @@ var Ops = (function () {
     if (sub === 'org') return Ops.viewOrg();
     if (sub === 'app') return Ops.viewApp();
     if (sub === 'publico') return Ops.viewPublico();
-    var rule = S.activeRule();
+    /* Lista curta, na ordem do que mais se mexe. Cada linha diz em
+     * palavras simples o que tem lá dentro. */
+    var ativos = S.state.products.filter(function (p) { return p.status !== 'archived' && p.status !== 'inactive'; }).length;
+    var linha = function (v, t, d) {
+      return h`<button class="item" data-act="set-go" data-v="${v}">
+        <div class="item-h"><div><div class="item-t">${t}</div><div class="item-m">${d}</div></div>
+          <span style="color:var(--ink-4)">${icon('chev')}</span></div></button>`;
+    };
     return h`
-      <div class="sec-h"><div><h1>Configuração</h1><p>o que define o comportamento da operação</p></div></div>
+      <div class="sec-h"><div><h1>Configuração</h1></div></div>
       <div class="list">
-        ${S.can('price_rule.read') ? h`<button class="item" data-act="set-go" data-v="pricing">
-          <div class="item-h"><div><div class="item-t">Meus preços</div>
-            <div class="item-m">${rule ? 'versão ' + rule.version + ' · ' + Object.keys(rule.models || {}).length + ' modelos' : 'nenhuma versão'}</div>
-            <div class="row" style="margin-top:8px">${rule ? UI.badge('ok', 'em uso') : UI.badge('bad', 'faltando')}</div>
-          </div><span style="color:var(--ink-4)">${icon('chev')}</span></div></button>` : ''}
-        ${S.can('product.read') ? h`<button class="item" data-act="set-go" data-v="products">
-          <div class="item-h"><div><div class="item-t">Serviços que eu faço</div>
-            <div class="item-m">${S.state.products.length} serviço${S.state.products.length === 1 ? '' : 's'} cadastrado${S.state.products.length === 1 ? '' : 's'}</div>
-          </div><span style="color:var(--ink-4)">${icon('chev')}</span></div></button>` : ''}
-        ${S.can('member.manage') ? h`<button class="item" data-act="set-go" data-v="team">
-          <div class="item-h"><div><div class="item-t">Equipe e permissões</div>
-            <div class="item-m">${Object.keys(S.state.memberships).length} função atribuída</div>
-          </div><span style="color:var(--ink-4)">${icon('chev')}</span></div></button>` : ''}
-        ${S.can('org.manage') ? h`<button class="item" data-act="set-go" data-v="org">
-          <div class="item-h"><div><div class="item-t">Dados da empresa e condições</div>
-            <div class="item-m">numeração, validade, pagamento, entrega</div>
-          </div><span style="color:var(--ink-4)">${icon('chev')}</span></div></button>` : ''}
-        ${S.can('org.manage') ? h`<button class="item" data-act="set-go" data-v="publico">
-          <div class="item-h"><div><div class="item-t">Orçamentador do cliente</div>
-            <div class="item-m">link para mandar, InfiniteTag, receber pedido</div>
-          </div><span style="color:var(--ink-4)">${icon('chev')}</span></div></button>` : ''}
-        <button class="item" data-act="set-go" data-v="app">
-          <div class="item-h"><div><div class="item-t">Aplicativo e backup</div>
-            <div class="item-m">atalho no celular, app no computador, arquivo de backup</div>
-          </div><span style="color:var(--ink-4)">${icon('chev')}</span></div></button>
+        ${S.can('org.manage') ? linha('publico', 'Link do cliente', 'o link que você manda e o pagamento pela InfinitePay') : ''}
+        ${S.can('price_rule.read') ? linha('pricing', 'Meus preços', 'valor do m², instalação, deslocamento') : ''}
+        ${S.can('product.read') ? linha('products', 'Serviços que eu faço', ativos + ' serviço' + (ativos === 1 ? '' : 's') + ' em uso') : ''}
+        ${S.can('org.manage') ? linha('org', 'Empresa', 'nome, WhatsApp, validade e condições da proposta') : ''}
+        ${S.can('member.manage') ? linha('team', 'Equipe', 'dar ou tirar acesso de quem trabalha com você') : ''}
+        ${linha('app', 'Backup', 'guardar uma cópia dos dados e atalho no celular')}
+        ${S.can('audit.read') ? h`<button class="item" data-nav="audit">
+          <div class="item-h"><div><div class="item-t">Histórico de alterações</div><div class="item-m">quem fez o quê e quando</div></div>
+            <span style="color:var(--ink-4)">${icon('chev')}</span></div></button>` : ''}
       </div>`;
   }
   App.on('set-go', function (el) { App.go('settings', el.getAttribute('data-v')); });

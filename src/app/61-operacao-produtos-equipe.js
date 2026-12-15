@@ -8,24 +8,29 @@
     var all = S.state.products.slice().sort(function (a, b) {
       return String(a.category + a.name).localeCompare(String(b.category + b.name));
     });
-    return h`${O.backTo('Configuração')}
-      <div class="sec-h"><div><h1>Serviços</h1><p>${all.length} cadastrado${all.length === 1 ? '' : 's'}</p></div>
-        ${S.can('product.manage') ? h`<button class="btn btn-p btn-s" data-act="prod-new">${icon('plus', 14)}Novo</button>` : ''}</div>
-      ${UI.note('info', 'Você cadastra o serviço e o preço. O sistema nunca calcula um valor de venda — ele registra o seu.')}
-      <div class="list" style="margin-top:16px">${all.length ? all.map(function (p) {
-        return h`<button class="item" data-act="prod-edit" data-id="${p.id}">
+    /* Em uso na frente; os desativados e arquivados ficam recolhidos. */
+    var emUso = all.filter(function (p) { return p.status === 'active'; });
+    var fora = all.filter(function (p) { return p.status !== 'active'; });
+    var linha = function (p) {
+      return h`<button class="item" data-act="prod-edit" data-id="${p.id}">
           <div class="item-h"><div style="min-width:0">
             <div class="item-t">${p.name}</div>
-            <div class="item-m">${p.category}${p.description ? ' · ' + p.description : ''}</div>
+            ${p.description ? h`<div class="item-m">${p.description}</div>` : ''}
             <div class="row" style="margin-top:8px;gap:6px">
-              ${p.status === 'active' ? UI.badge('ok', 'ativo') : UI.badge('neutral', p.status === 'archived' ? 'arquivado' : 'inativo')}
+              ${p.status !== 'active' ? UI.badge('neutral', p.status === 'archived' ? 'arquivado' : 'desativado') : ''}
               ${p.basis === 'manual' ? UI.badge('warn', 'orçar no local')
                 : p.basis === 'fixed' ? (p.priceCents > 0 ? UI.badge('ok', D.formatBRL(p.priceCents)) : UI.badge('bad', 'sem preço'))
                 : UI.badge('info', 'por m²')}
-              ${p.costCents ? UI.badge('neutral', 'custo ' + D.formatBRL(p.costCents)) : ''}
             </div></div><span style="color:var(--ink-4)">${icon('chev')}</span></div></button>`;
-      }) : h`<div class="card">${UI.empty('catalog', 'Nenhum serviço', 'Cadastre o primeiro tipo de aplicação para começar a orçar.',
-        S.can('product.manage') ? h`<button class="btn btn-p" data-act="prod-new">${icon('plus')}Cadastrar</button>` : null)}</div>`}</div>`;
+    };
+    return h`${O.backTo('Configuração')}
+      <div class="sec-h"><div><h1>Serviços que eu faço</h1><p>${emUso.length} em uso</p></div>
+        ${S.can('product.manage') ? h`<button class="btn btn-p btn-s" data-act="prod-new">${icon('plus', 14)}Novo</button>` : ''}</div>
+      ${emUso.length ? h`<div class="list">${emUso.map(linha)}</div>`
+        : h`<div class="card">${UI.empty('catalog', 'Nenhum serviço em uso', 'Cadastre o primeiro serviço para começar a orçar.',
+          S.can('product.manage') ? h`<button class="btn btn-p" data-act="prod-new">${icon('plus')}Cadastrar</button>` : null)}</div>`}
+      ${fora.length ? h`<details class="sec dash-mais"><summary>Fora de uso (${fora.length})</summary>
+        <div class="list" style="margin-top:10px">${fora.map(linha)}</div></details>` : ''}`;
   };
 
   App.on('prod-new', function () { productForm(null); });
@@ -164,10 +169,8 @@
     var ids = Object.keys(S.state.memberships);
     setTimeout(resolveNames, 0);
     return h`${O.backTo('Configuração')}
-      <div class="sec-h"><div><h1>Equipe e permissões</h1><p>quem faz o quê dentro da operação</p></div>
+      <div class="sec-h"><div><h1>Equipe</h1><p>quem usa a ferramenta com você</p></div>
         ${S.hasUser() ? h`<button class="btn btn-p btn-s" data-act="team-add">${icon('plus', 14)}Atribuir</button>` : ''}</div>
-
-      ${UI.note('warn', 'A função aqui só RESTRINGE. Quem a plataforma não autoriza a gravar continua sem gravar, mesmo marcado como Comercial. E quem a plataforma deixa editar o artefato pode, no limite, publicar outro código: isolamento de verdade exige o backend próprio.', 'O que esta tela pode e não pode')}
 
       <section class="sec" style="margin-top:16px">
         ${ids.length ? h`<div class="list">${ids.map(function (id) {
@@ -187,12 +190,12 @@
               </select>
               <button class="btn btn-s btn-p" data-act="team-save" data-id="${id}">Salvar</button>
             </div></div>`;
-        })}</div>` : h`<div class="card">${UI.empty('users', 'Nenhuma função atribuída',
-          'Sem atribuição, a função de cada pessoa é derivada da plataforma: proprietário vira Proprietário, quem edita vira Administrador, o resto vira Comercial.')}</div>`}
+        })}</div>` : h`<div class="card">${UI.empty('users', 'Só você por enquanto',
+          'Quem você colocar na equipe aparece aqui, com a função de cada um.')}</div>`}
       </section>
 
-      <section class="sec"><div class="sec-h"><h2>O que cada função pode</h2></div>
-        <div class="list">${['owner', 'admin', 'sales', 'production', 'customer'].map(function (k) {
+      <details class="sec dash-mais"><summary>O que cada função pode</summary>
+        <div class="list" style="margin-top:12px">${['owner', 'admin', 'sales', 'production', 'customer'].map(function (k) {
           var r = Rbac.ROLES[k];
           return h`<div class="card card-p">
             <div class="b t-s">${r.label}</div>
@@ -200,7 +203,7 @@
             <div class="row" style="margin-top:8px;gap:5px">${r.permissions.slice(0, 40).map(function (pm) {
               return h`<span class="bdg neutral t-xs">${Rbac.PERMISSIONS[pm] || pm}</span>`;
             })}</div></div>`;
-        })}</div></section>`;
+        })}</div></details>`;
   };
 
   async function resolveNames() {

@@ -127,6 +127,28 @@ test('gestor: com banco disponível abre a gestão como proprietário, sem aviso
   await ctx.close();
 });
 
+test('gestor: menu enxuto, Configuração em linguagem simples e aviso no endereço de teste', async () => {
+  const { page, ctx, erros } = await abrir({ stub: platformStub({ seed: seedGestor() }), hash: '#/dash', viewport: { width: 390, height: 844 } });
+  await page.waitForFunction(() => window.Store && window.Store.state.ready);
+  const menu = await page.evaluate(() => App.menuNav().map((n) => n.label));
+  assert.deepEqual(menu, ['Painel', 'Orçamentos', 'Pedidos', 'Clientes', 'Instalações', 'Configuração']);
+  // rotas tiradas do menu continuam abrindo
+  await page.evaluate(() => { location.hash = '#/catalog'; });
+  await page.waitForFunction(() => /Novo orçamento/.test(document.querySelector('#main').innerText));
+  await page.evaluate(() => { location.hash = '#/settings'; });
+  await page.waitForFunction(() => /Link do cliente/.test(document.querySelector('#main').innerText));
+  const cfg = await page.locator('#main').innerText();
+  for (const t of ['Meus preços', 'Serviços que eu faço', 'Empresa', 'Equipe', 'Backup']) assert.match(cfg, new RegExp(t));
+  assert.doesNotMatch(await page.locator('header').innerText(), /dono da ferramenta/);
+  // aviso só no endereço de homologação, apontando para o oficial
+  assert.equal(await page.evaluate(() => App.ambienteTeste('dn-adesivos-hml.dn-grafica.workers.dev')), 'https://dn-adesivos.dn-grafica.workers.dev/');
+  assert.equal(await page.evaluate(() => App.ambienteTeste('dn-adesivos.dn-grafica.workers.dev')), '');
+  assert.equal(await page.locator('.amb-teste').count(), 0);
+  assert.ok(await semRolagemHorizontal(page));
+  assert.deepEqual(erros, []);
+  await ctx.close();
+});
+
 test('gestor: código DN1 do orçamentador é lido de volta (ida e volta sem perda)', async () => {
   assert.ok(codigoGerado, 'depende do teste do fluxo público');
   const { page, ctx } = await abrir({ stub: platformStub({ seed: seedGestor() }), hash: '#/dash' });

@@ -99,83 +99,34 @@
     var link = linkCliente();
     var pedir = publicaSozinho() ? 'Use o botão "Publicar preços agora" abaixo.' : 'Me peça para republicar o arquivo de preços.';
 
+    var precisaPublicar = !!(vt && (!noAr || !igual));
     return h`${O.backTo('Configuração')}
-      <div class="sec-h"><div><h1>Orçamentador do cliente</h1>
-        <p>o que o seu cliente vê quando abre o link</p></div></div>
+      <div class="sec-h"><div><h1>Link do cliente</h1>
+        <p>o endereço que você manda para o cliente pedir orçamento</p></div></div>
 
-      ${!vt ? UI.note('bad', 'Sem tabela de preços ativa. Sem ela não há o que publicar.') : ''}
+      ${!vt ? UI.note('bad', 'Sem tabela de preços ativa. Sem ela o cliente não tem o que pedir.') : ''}
 
-      <section class="sec" style="margin-top:18px">
-        <h2 style="margin-bottom:10px">Situação do que está no ar</h2>
-        <div class="card card-p">
-          ${buscando ? h`<div class="row"><span class="spin"></span><span class="muted t-s">Conferindo…</span></div>` : ''}
-          ${publicado && publicado.erro ? UI.note('bad',
-            'Não consegui ler o arquivo publicado (' + publicado.erro + '). O orçamentador do cliente pode estar fora do ar.') : ''}
-          ${noAr && igual ? UI.note('ok', h`O orçamentador está com <b>os mesmos preços</b> da sua tabela viva.
-            Publicado em ${UI.dateTimeBR(noAr.publishedAt)}.`, 'Em dia') : ''}
-          ${noAr && !igual && vt ? UI.note('bad', h`A sua tabela mudou depois da última publicação
-            (${UI.dateTimeBR(noAr.publishedAt)}). <b>O cliente está vendo preço velho.</b>
-            ${pedir}`, 'Desatualizado') : ''}
-          ${noAr ? h`<table class="brk" style="margin-top:12px">
-            <tr><td>Publicado<span class="d">impressão digital ${noAr.fingerprint}</span></td><td>${noAr.services ? noAr.services.length : 0} serviço(s)</td></tr>
-            <tr><td>Sua tabela agora<span class="d">impressão digital ${vt ? vt.fingerprint : '—'}</span></td><td>${vt ? vt.services.length : 0} serviço(s)</td></tr>
-          </table>` : ''}
-          ${publicaSozinho() && vt && S.can('price_rule.manage') ? h`<button class="btn ${igual ? '' : 'btn-p'}" style="margin-top:12px"
-            data-act="pb-publicar">${igual ? 'Publicar de novo' : 'Publicar preços agora'}</button>
-            <div class="hint">O servidor monta a tabela do cliente a partir da sua tabela ativa, sem custo nem margem.</div>` : ''}
-        </div>
-      </section>
-
-      ${vt ? h`<section class="sec" style="margin-top:18px">
-        <h2 style="margin-bottom:10px">O que o cliente consegue pedir</h2>
-        <div class="card card-p">
-          <table class="brk">
-            ${vt.services.map(function (s) {
-              return h`<tr><td>${s.name}<span class="d">${s.basis === 'fixed'
-                ? 'preço fechado' : 'por m²'}${s.requiresVisit ? ' · exige visita, então sai como estimativa' : ' · preço fecha online'}</span></td>
-                <td>${s.basis === 'fixed' ? D.formatBRL(s.priceCents) : 'm²'}</td></tr>`;
-            })}
-          </table>
-          ${v.foraDoAr.length ? UI.note('warn', h`Fora do orçamentador: ${v.foraDoAr.join('; ')}.
-            O cliente não consegue pedir esses.`) : ''}
-          ${v.escondidos.length ? UI.note('warn', h`Material escondido do cliente por estar sem preço:
-            <b>${v.escondidos.join(', ')}</b>. Defina o preço por m² para liberar.`) : ''}
-          ${vt.services.every(function (s) { return s.requiresVisit; }) ? UI.note('warn',
-            h`Todos os serviços estão marcados com <b>visita técnica obrigatória</b>, então nenhum fecha
-              preço online e o botão de pagamento nunca aparece. Desmarque "exige visita" nos de preço
-              fechado se quiser que o cliente pague na hora.`) : ''}
-        </div>
-      </section>` : ''}
-
-      <section class="sec" style="margin-top:18px">
-        <h2 style="margin-bottom:10px">Link e pagamento</h2>
+      <section class="sec" style="margin-top:14px">
         <div class="card card-p">
           <div class="fld">
             <label for="pb-link">Link que você manda para o cliente</label>
             <input id="pb-link" type="url" value="${link}" data-pb="link"
               placeholder="https://claude.ai/artifact/...">
-            <div class="hint">${publicaSozinho()
-              ? h`Este é o endereço do orçamentador nesta versão. Só troque se usar um domínio próprio.`
-              : h`Cole aqui o endereço desta ferramenta. Para o cliente abrir direto no
-              orçamentador, acrescente <b>#orcamento</b> no fim.`}</div>
+            ${publicaSozinho() ? '' : h`<div class="hint">Cole aqui o endereço desta ferramenta e acrescente
+              <b>#orcamento</b> no fim.</div>`}
           </div>
-          ${link ? h`<button class="btn" data-act="pb-copiar" data-link="${link}">${icon('copy', 15)}Copiar link do cliente</button>` : ''}
+          ${link ? h`<button class="btn btn-p btn-blk" data-act="pb-copiar" data-link="${link}">${icon('copy', 15)}Copiar link do cliente</button>` : ''}
 
-          <div class="fld" style="margin-top:16px">
-            <label for="pb-tag">Sua InfiniteTag (InfinitePay)</label>
-            <input id="pb-tag" type="text" value="${st.infiniteTag || ''}" data-pb="infiniteTag"
-              placeholder="dnsolucoes" autocapitalize="off" autocorrect="off" spellcheck="false">
-            <div class="hint">Só o apelido, com ou sem o <b>$</b>. O sistema monta
-              <span class="mono">pay.infinitepay.io/sua-tag/valor</span> com o valor já preenchido.
-              Aparece para o cliente só quando o preço fecha online.</div>
+          <div class="pb-status" style="margin-top:14px">
+            ${buscando ? h`<div class="row"><span class="spin"></span><span class="muted t-s">Conferindo os preços do link…</span></div>` : ''}
+            ${publicado && publicado.erro ? UI.note('bad',
+              'Não consegui conferir o link do cliente (' + publicado.erro + '). Ele pode estar fora do ar.') : ''}
+            ${noAr && igual ? UI.note('ok', 'O cliente vê os mesmos preços da sua tabela.', 'Preços em dia') : ''}
+            ${noAr && !igual && vt ? UI.note('bad', h`Você mudou preços depois da última publicação.
+              <b>O cliente está vendo preço velho.</b> ${publicaSozinho() ? '' : pedir}`, 'Preços desatualizados') : ''}
+            ${publicaSozinho() && vt && S.can('price_rule.manage') && (precisaPublicar || noAr) ? h`<button class="btn ${precisaPublicar ? 'btn-p' : ''} btn-blk" style="margin-top:10px"
+              data-act="pb-publicar">${precisaPublicar ? 'Publicar preços agora' : 'Publicar de novo'}</button>` : ''}
           </div>
-          <button class="btn btn-p" data-act="pb-salvar">Salvar</button>
-          ${st.infiniteTag ? h`<div style="margin-top:12px">
-            ${UI.note('info', h`Teste antes de mandar para cliente: abra
-              <a href="${Publico.linkPagamento(st.infiniteTag, 100)}" target="_blank" rel="noopener">este link de R$ 1,00</a>
-              e veja se o valor aparece certo.`, 'Confira uma vez')}</div>` : ''}
-          ${st.infiniteTag && noAr && Publico.limparTag(noAr.infiniteTag) !== Publico.limparTag(st.infiniteTag) ? UI.note('warn',
-            'A InfiniteTag salva ainda não está publicada. ' + pedir) : ''}
         </div>
       </section>
 
@@ -183,15 +134,53 @@
         <h2 style="margin-bottom:10px">Receber o pedido do cliente</h2>
         <div class="card card-p">
           <p class="t-s" style="color:var(--ink-2)">O cliente manda pelo WhatsApp uma mensagem com um
-            código no fim. Cole o código aqui e o orçamento se monta sozinho, com o nome dele,
-            a medida, o material e a data que ele escolheu.</p>
+            código no fim. Cole a mensagem aqui e o orçamento se monta sozinho.</p>
           <div class="fld" style="margin-top:14px">
-            <label for="pb-cod">Código do pedido</label>
+            <label for="pb-cod">Mensagem ou código do cliente</label>
             <textarea id="pb-cod" rows="3" data-pb-cod placeholder="DN1.…"></textarea>
           </div>
           <button class="btn btn-p btn-blk" data-act="pb-importar">${icon('down', 15)}Montar o orçamento</button>
         </div>
-      </section>`;
+      </section>
+
+      <details class="sec dash-mais" ${st.infiniteTag ? '' : UI.raw('open')}>
+        <summary>Pagamento pelo link (InfinitePay)</summary>
+        <div class="card card-p" style="margin-top:12px">
+          <div class="fld">
+            <label for="pb-tag">Sua InfiniteTag</label>
+            <input id="pb-tag" type="text" value="${st.infiniteTag || ''}" data-pb="infiniteTag"
+              placeholder="dnsolucoes" autocapitalize="off" autocorrect="off" spellcheck="false">
+            <div class="hint">Só o apelido, com ou sem o <b>$</b>. O botão de pagar aparece para o
+              cliente só quando o preço fecha online.</div>
+          </div>
+          <button class="btn btn-p" data-act="pb-salvar">Salvar</button>
+          ${st.infiniteTag ? h`<div class="hint" style="margin-top:10px">Para conferir, abra
+              <a href="${Publico.linkPagamento(st.infiniteTag, 100)}" target="_blank" rel="noopener">este link de R$ 1,00</a>.</div>` : ''}
+          ${st.infiniteTag && noAr && Publico.limparTag(noAr.infiniteTag) !== Publico.limparTag(st.infiniteTag) ? UI.note('warn',
+            'A InfiniteTag salva ainda não chegou ao link do cliente. ' + pedir) : ''}
+        </div>
+      </details>
+
+      ${vt ? h`<details class="sec dash-mais">
+        <summary>O que o cliente consegue pedir (${vt.services.length})</summary>
+        <div class="card card-p" style="margin-top:12px">
+          <table class="brk">
+            ${vt.services.map(function (s) {
+              return h`<tr><td>${s.name}<span class="d">${s.basis === 'fixed'
+                ? 'preço fechado' : 'por m²'}${s.requiresVisit ? ' · exige visita, sai como estimativa' : ' · preço fecha online'}</span></td>
+                <td>${s.basis === 'fixed' ? D.formatBRL(s.priceCents) : 'm²'}</td></tr>`;
+            })}
+          </table>
+          ${v.foraDoAr.length ? UI.note('warn', h`Fora do link: ${v.foraDoAr.join('; ')}.`) : ''}
+          ${v.escondidos.length ? UI.note('warn', h`Material escondido por estar sem preço:
+            <b>${v.escondidos.join(', ')}</b>. Defina o preço por m² para liberar.`) : ''}
+          ${vt.services.every(function (s) { return s.requiresVisit; }) ? UI.note('warn',
+            h`Todos os serviços exigem visita técnica, então nenhum fecha preço online e o botão de
+              pagamento nunca aparece.`) : ''}
+          ${noAr ? h`<div class="hint" style="margin-top:10px">Publicado em ${UI.dateTimeBR(noAr.publishedAt)}
+            · versão ${noAr.fingerprint}</div>` : ''}
+        </div>
+      </details>` : ''}`;
   };
 
   /* ---------------- decodificação do código ---------------- */

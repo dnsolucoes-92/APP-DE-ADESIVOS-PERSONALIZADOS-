@@ -341,13 +341,12 @@ var Commerce = (function () {
             <tr class="tot"><td>Total</td><td>${D.formatBRL(q.grandTotalCents || 0)}</td></tr>
           </table>
           ${q.travelWarning ? h`<div style="margin-top:10px">${UI.note('warn', q.travelWarning)}</div>` : ''}
-          ${showCost ? h`<div class="row" style="margin-top:12px;gap:6px">
+          ${showCost && (q.items || []).length ? h`<p class="t-xs ${q.costKnown && q.grossProfitCents < 0 ? '' : 'muted'}" data-lucro
+            style="margin-top:10px;${q.costKnown && q.grossProfitCents < 0 ? 'color:var(--bad)' : ''}">
             ${q.costKnown
-              ? h`${UI.badge('neutral', 'custo ' + D.formatBRL(q.costTotalCents))}
-                  ${UI.badge(q.grossProfitCents >= 0 ? 'ok' : 'bad', 'margem ' + D.formatBps(q.marginRealizedBps))}
-                  ${UI.badge('neutral', 'lucro ' + D.formatBRL(q.grossProfitCents))}`
-              : UI.badge('warn', 'margem desconhecida — há item sem custo cadastrado')}
-          </div>` : ''}
+              ? 'Só você vê: lucro ' + D.formatBRL(q.grossProfitCents) + ' (margem ' + D.formatBps(q.marginRealizedBps) + ')'
+              : 'Só você vê: lucro não calculado, há serviço sem custo cadastrado.'}
+          </p>` : ''}
           ${editable && S.can('quote.create') ? h`<div class="row" style="margin-top:14px">
             <button class="btn btn-s" data-act="q-travel" data-id="${q.id}">${icon('box', 14)}Deslocamento</button>
             <button class="btn btn-s" data-act="q-visit" data-id="${q.id}">${icon('clock', 14)}Visita técnica</button>
@@ -372,13 +371,16 @@ var Commerce = (function () {
               ${!x.res.allowed ? h`<p class="t-xs" style="color:var(--bad);margin:-4px 0 6px;padding:0 2px">${x.res.reason}</p>` : ''}`;
           }) : h`<p class="muted t-s">Nenhuma ação disponível para o seu acesso neste status.</p>`}
           <div class="hr"></div>
-          <div class="row">
-            <button class="btn btn-s" data-act="q-print" data-id="${q.id}">${icon('print', 14)}Imprimir / PDF</button>
-            ${S.hasDownloads() ? h`<button class="btn btn-s" data-act="q-download" data-id="${q.id}">${icon('file', 14)}Baixar</button>` : ''}
-            <button class="btn btn-s" data-act="q-whats" data-id="${q.id}">${icon('whats', 14)}Texto p/ WhatsApp</button>
-            ${Publico.limparTag(((S.state.org || {}).settings || {}).infiniteTag) ?
-              h`<button class="btn btn-s" data-act="q-cobrar" data-id="${q.id}">${icon('money', 14)}Cobrar</button>` : ''}
-          </div>
+          <button class="btn btn-blk" data-act="q-whats" data-id="${q.id}">${icon('whats', 15)}Mandar pelo WhatsApp</button>
+          <details class="q-mais">
+            <summary>Mais opções</summary>
+            <div class="row" style="margin-top:10px">
+              <button class="btn btn-s" data-act="q-print" data-id="${q.id}">${icon('print', 14)}Imprimir / PDF</button>
+              ${S.hasDownloads() ? h`<button class="btn btn-s" data-act="q-download" data-id="${q.id}">${icon('file', 14)}Baixar</button>` : ''}
+              ${Publico.limparTag(((S.state.org || {}).settings || {}).infiniteTag) ?
+                h`<button class="btn btn-s" data-act="q-cobrar" data-id="${q.id}">${icon('money', 14)}Link de pagamento</button>` : ''}
+            </div>
+          </details>
         </div>
       </section>
 
@@ -491,18 +493,15 @@ var Commerce = (function () {
           <div class="muted t-xs" style="margin-top:4px;line-height:1.5">${specOf(it)}</div>
           ${cfg.notes ? h`<div class="t-xs" style="margin-top:6px;padding:6px 8px;background:var(--surface-2);border-radius:6px;white-space:pre-wrap">${cfg.notes}</div>` : ''}
           <div class="row" style="margin-top:8px;gap:6px">
-            ${UI.badge('brand', 'tabela v' + it.ruleVersion)}
             ${it.needsManualQuote ? UI.badge(Number.isInteger(it.manualPriceCents) ? 'ok' : 'warn', Number.isInteger(it.manualPriceCents) ? 'valor manual definido' : 'valor a definir') : ''}
             ${it.manualDiscountBps ? UI.badge('warn', 'desc. ' + D.formatBps(it.manualDiscountBps)) : ''}
             ${it.priceSource === 'manual' ? UI.badge('brand', 'valor definido por você') : ''}
-            ${!it.costKnown && !it.needsManualQuote ? UI.badge('warn', 'sem custo') : ''}
             ${it.requiresVisit ? UI.badge('info', 'pede visita') : ''}
-            ${it.requiresArtwork ? (it.artwork ? (it.artworkApproved ? UI.badge('ok', 'arte aprovada') : UI.badge('warn', 'arte sem aprovação')) : UI.badge('bad', 'sem arte')) : ''}
+            ${it.requiresArtwork ? (it.artwork ? (it.artworkApproved ? UI.badge('ok', 'arte aprovada') : UI.badge('warn', 'arte sem aprovação')) : UI.badge('warn', 'arte pendente')) : ''}
           </div>
         </div>
         <div class="tr" style="flex:none">
           <div class="item-v">${it.needsManualQuote && !Number.isInteger(it.manualPriceCents) ? '—' : D.formatBRL(itemValue(it))}</div>
-          ${showCost && it.costKnown ? h`<div class="muted t-xs" style="margin-top:3px">${D.formatBps(it.marginRealizedBps)}</div>` : ''}
         </div>
       </div>
       ${it.artwork && S.can('artwork.download') && UI.safeUrl(it.artwork.url) ? h`<div style="margin-top:10px">
@@ -511,7 +510,7 @@ var Commerce = (function () {
           <div class="art-i"><b>${it.artwork.filename}</b><span class="muted t-xs">${(it.artwork.sizeBytes / 1024).toFixed(0)} KB</span></div>
           <a class="btn btn-s" href="${UI.safeUrl(it.artwork.url)}" target="_blank" rel="noopener">Abrir</a></div></div>` : ''}
       <div class="row" style="margin-top:12px;gap:6px">
-        ${showCost ? h`<button class="btn btn-s" data-act="it-break" data-q="${q.id}" data-it="${it.itemId}">Composição</button>` : ''}
+        ${showCost ? h`<button class="btn btn-s" data-act="it-break" data-q="${q.id}" data-it="${it.itemId}">Custo e margem</button>` : ''}
         ${editable && S.can('quote.create') ? h`<button class="btn btn-s" data-act="it-edit" data-q="${q.id}" data-it="${it.itemId}">${icon('edit', 13)}Editar</button>` : ''}
         ${it.needsManualQuote && S.can('quote.send') ? h`<button class="btn btn-s btn-p" data-act="it-manual" data-q="${q.id}" data-it="${it.itemId}">Definir valor</button>` : ''}
         ${editable && S.can('quote.create') ? h`<button class="btn btn-s" data-act="it-del" data-q="${q.id}" data-it="${it.itemId}">${icon('trash', 13)}</button>` : ''}

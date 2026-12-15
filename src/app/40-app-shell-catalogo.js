@@ -10,25 +10,36 @@ var App = (function () {
    * quatro primeiras cabem na barra; o resto vai para "Mais". Oito
    * botões numa barra de 390px transbordam e a última seção fica
    * inalcançável — medido, não suposto. */
+  /* 2026-12-15 (pedido do proprietário: "o mínimo possível"): na barra só
+   * o que se usa todo dia. "Novo orçamento" (catálogo) abre pelo botão
+   * Novo de Orçamentos; Auditoria fica dentro de Configuração. As rotas
+   * marcadas oculto continuam valendo, só não ocupam menu. */
   var NAV = [
     { id: 'dash', label: 'Painel', icon: 'dash', perm: null },
     { id: 'quotes', label: 'Orçamentos', icon: 'quote', perm: 'quote.read' },
     { id: 'orders', label: 'Pedidos', icon: 'order', perm: 'order.read' },
-    { id: 'production', label: 'Instalações', icon: 'factory', perm: 'production.read' },
-    { id: 'catalog', label: 'Serviços', icon: 'catalog', perm: 'product.read' },
     { id: 'customers', label: 'Clientes', icon: 'users', perm: 'customer.read' },
+    { id: 'production', label: 'Instalações', icon: 'factory', perm: 'production.read' },
     { id: 'settings', label: 'Configuração', icon: 'cog', perm: 'product.manage' },
-    { id: 'audit', label: 'Auditoria', icon: 'shield', perm: 'audit.read' }
+    { id: 'catalog', label: 'Novo orçamento', icon: 'catalog', perm: 'product.read', oculto: 'quote.read' },
+    { id: 'audit', label: 'Auditoria', icon: 'shield', perm: 'audit.read', oculto: true }
   ];
   var BAR_MAX = 5; // itens que cabem na barra do celular, contando "Mais"
 
   function visibleNav() {
     return NAV.filter(function (n) { return !n.perm || S.can(n.perm); });
   }
+  /* oculto: true some do menu; oculto: 'perm' some do menu de quem tem a
+   * permissão (quem não orça, como a produção, ainda vê o catálogo) */
+  function menuNav() {
+    return visibleNav().filter(function (n) {
+      return !n.oculto || (typeof n.oculto === 'string' && !S.can(n.oculto));
+    });
+  }
 
   // Divide entre o que fica na barra e o que vai para "Mais".
   function splitNav() {
-    var all = visibleNav();
+    var all = menuNav();
     if (all.length <= BAR_MAX) return { bar: all, more: [] };
     return { bar: all.slice(0, BAR_MAX - 1), more: all.slice(BAR_MAX - 1) };
   }
@@ -57,7 +68,7 @@ var App = (function () {
         <div class="nav-brand"><div class="logo"><img src="assets/simbolo.webp" alt="" width="38" height="32"></div>
           <div style="min-width:0"><b style="font-size:13.5px;display:block">DN Adesivos</b>
             <small class="muted t-xs">${org.name || 'DN Soluções'}</small></div></div>
-        ${visibleNav().map(function (n) {
+        ${menuNav().map(function (n) {
           var inBar = split.bar.some(function (b) { return b.id === n.id; });
           return h`<button data-nav="${n.id}" class="${inBar ? '' : 'nav-extra'}"
             ${route.name === n.id ? UI.raw('aria-current="page"') : ''}>
@@ -72,10 +83,12 @@ var App = (function () {
           <div class="logo" style="display:none" data-m-logo><img src="assets/simbolo.webp" alt="" width="38" height="32"></div>
           <div class="topbar-t">
             <b data-title>—</b>
-            <small>${roleLabel} · ${S.state.roleSource}</small>
+            ${S.state.role !== 'owner' ? h`<small>${roleLabel}</small>` : ''}
           </div>
           <button class="btn btn-s" data-act="whoami" aria-label="Seu acesso">${icon('users', 15)}</button>
         </header>
+        ${ambienteTeste() ? h`<div class="amb-teste" role="alert"><b>ENDEREÇO DE TESTE</b> · o que você faz aqui não vale de verdade.
+          <a href="${ambienteTeste()}">Abrir o endereço oficial</a></div>` : ''}
         <main id="main" tabindex="-1"></main>
       </div>`);
     app.querySelector('[data-m-logo]').style.display = window.matchMedia('(min-width:900px)').matches ? 'none' : 'grid';
@@ -83,6 +96,14 @@ var App = (function () {
     app.addEventListener('change', onChange);
     app.addEventListener('input', onInput);
     app.addEventListener('submit', onSubmit);
+  }
+
+  /* Homologação (dn-adesivos-hml) é cópia de teste. O proprietário chegou
+   * a usar no dia a dia por engano, e o link do cliente ali também é o de
+   * teste: a faixa vermelha deixa isso impossível de não ver. */
+  function ambienteTeste(hostname) {
+    var host = String(hostname === undefined ? location.hostname : hostname || '');
+    return /-hml\./.test(host) ? 'https://' + host.replace('-hml.', '.') + '/' : '';
   }
 
   var handlers = {};
@@ -109,7 +130,7 @@ var App = (function () {
     if (el && handlers[el.getAttribute('data-submit')]) { e.preventDefault(); handlers[el.getAttribute('data-submit')](el, e); }
   }
 
-  var TITLES = { dash: 'Painel', catalog: 'Serviços', quotes: 'Orçamentos', orders: 'Pedidos', production: 'Instalações', customers: 'Clientes', settings: 'Configuração', audit: 'Auditoria' };
+  var TITLES = { dash: 'Painel', catalog: 'Escolher serviço', quotes: 'Orçamentos', orders: 'Pedidos', production: 'Instalações', customers: 'Clientes', settings: 'Configuração', audit: 'Auditoria' };
 
   function render() {
     route = parseHash();
@@ -261,13 +282,6 @@ var App = (function () {
     var o = S.state.orders.filter(function (x) { return x.status !== 'delivered' && x.status !== 'cancelled'; })
       .sort(function (a, b) { return String(a.promisedDate || '9').localeCompare(String(b.promisedDate || '9')); }).slice(0, 4);
 
-    var counts = {};
-    S.state.orders.forEach(function (ord) {
-      (ord.items || []).forEach(function (it) { counts[it.productName || it.productId] = (counts[it.productName || it.productId] || 0) + 1; });
-    });
-    var top = Object.keys(counts).map(function (name) { return { name: name, n: counts[name] }; })
-      .sort(function (a, b) { return b.n - a.n; }).slice(0, 5);
-
     if (!S.state.products.length && !S.state.quotes.length) {
       return h`<div class="card">${UI.empty('box', 'Operação vazia',
         'Nenhum serviço cadastrado. Comece pelo catálogo de serviços e pela sua tabela de custo — sem isso, nenhum orçamento sai correto.',
@@ -310,34 +324,12 @@ var App = (function () {
       ${Ops.cardLinkCliente ? Ops.cardLinkCliente() : ''}
 
       <details class="sec dash-mais">
-        <summary>Mais números e orçamentos recentes</summary>
-        ${seeMoney ? h`<div class="grid g4" style="margin-top:12px">
-          <div class="kpi"><div class="l">Orçado</div><div class="v">${f(k.quotedCents)}</div>
-            <div class="d">${k.quotedCount} orçamento${k.quotedCount === 1 ? '' : 's'} emitido${k.quotedCount === 1 ? '' : 's'}. Proposta, não venda.</div></div>
-          <div class="kpi"><div class="l">Aprovado</div><div class="v">${f(k.approvedCents)}</div>
-            <div class="d">${k.approvedCount} aprovado${k.approvedCount === 1 ? '' : 's'} pelo cliente.</div></div>
-          <div class="kpi"><div class="l">Recebido (total)</div><div class="v">${f(k.receivedCents)}</div>
-            <div class="d">Todos os pagamentos registrados.</div></div>
-          <div class="kpi"><div class="l">Conversão</div><div class="v">${k.conversion === null ? '—' : k.conversion + '%'}</div>
-            <div class="d">Aprovados sobre emitidos.</div></div>
-        </div>` : ''}
-        <div class="grid g4" style="margin-top:12px">
-          <div class="kpi"><div class="l">Em andamento</div><div class="v">${k.producing}</div>
-            <div class="d">Instalações liberadas.</div></div>
-          <div class="kpi"><div class="l">Atrasados</div><div class="v">${k.late}</div>
-            <div class="d">Prazo prometido já venceu.</div></div>
-          <div class="kpi"><div class="l">Pedidos ativos</div><div class="v">${k.orderCount}</div>
-            <div class="d">Tudo que não foi cancelado.</div></div>
-        </div>
-        <div class="sec-h" style="margin-top:18px"><h2>Orçamentos recentes</h2>
+        <summary>Orçamentos recentes</summary>
+        <div class="sec-h" style="margin-top:12px"><span></span>
           <button class="btn btn-s btn-ghost" data-nav="quotes">Ver todos ${icon('chev', 13)}</button></div>
         ${q.length ? h`<div class="list">${q.map(function (qt) { return Commerce.quoteRow(qt); })}</div>`
           : h`<div class="card">${UI.empty('quote', 'Nenhum orçamento', 'Abra os serviços, configure um e gere o primeiro.',
             h`<button class="btn btn-p" data-nav="catalog">Abrir serviços</button>`)}</div>`}
-        ${top.length ? h`<div class="sec-h" style="margin-top:18px"><h2>Mais pedidos</h2></div>
-          <div class="card card-p"><table class="brk">
-            ${top.map(function (t) { return h`<tr><td>${t.name}</td><td>${t.n}x</td></tr>`; })}
-          </table></div>` : ''}
       </details>`;
   }
   on('dash-pedidos-site', function () {
@@ -348,38 +340,27 @@ var App = (function () {
   on('goto-pricing', function () { go('settings', 'pricing'); });
 
   /* ---------------- catálogo (4.1) ---------------- */
-  var catalogFilter = { cat: 'all', q: '' };
+  var catalogFilter = { q: '' };
 
   function viewCatalog() {
-    var prods = S.state.products.filter(function (p) { return p.status !== 'archived'; });
-    var cats = {};
-    prods.forEach(function (p) { cats[p.category || 'Sem categoria'] = (cats[p.category || 'Sem categoria'] || 0) + 1; });
-    var catList = Object.keys(cats).sort();
+    var prods = S.state.products.filter(function (p) { return p.status === 'active'; });
     var term = catalogFilter.q.toLowerCase().trim();
     var shown = prods.filter(function (p) {
-      if (catalogFilter.cat !== 'all' && (p.category || 'Sem categoria') !== catalogFilter.cat) return false;
       if (term && (String(p.name) + ' ' + String(p.description || '')).toLowerCase().indexOf(term) < 0) return false;
       return true;
     });
-    var rule = S.activeRule();
-
     if (!prods.length) {
-      return h`<div class="card">${UI.empty('catalog', 'Catálogo vazio',
-        'O catálogo é configurável: produtos, materiais e acabamentos são cadastrados, não escritos no código.',
+      return h`<div class="card">${UI.empty('catalog', 'Nenhum serviço em uso',
+        'Cadastre os serviços que você faz em Configuração → Serviços que eu faço.',
         S.can('product.manage') ? h`<button class="btn btn-p" data-act="goto-products">${icon('plus')}Cadastrar serviço</button>` : null)}</div>`;
     }
 
     return h`
-      <div class="sec-h"><div><h1>Serviços</h1><p>${prods.length} serviço${prods.length === 1 ? '' : 's'} ativo${prods.length === 1 ? '' : 's'}${rule ? ' · tabela v' + rule.version : ''}</p></div>
-        ${S.can('product.manage') ? h`<button class="btn btn-s" data-act="goto-products">${icon('edit', 14)}Gerenciar</button>` : ''}</div>
+      <div class="sec-h"><div><h1>Novo orçamento</h1><p>toque no serviço que o cliente quer</p></div></div>
 
       <div class="sec">
         <div class="fld" style="margin-bottom:10px">
           <input type="text" placeholder="Buscar serviço" value="${catalogFilter.q}" data-oninput="cat-search" aria-label="Buscar serviço">
-        </div>
-        <div class="segs">
-          <button class="seg" aria-pressed="${catalogFilter.cat === 'all' ? 'true' : 'false'}" data-act="cat-filter" data-v="all">Todos <span class="n">${prods.length}</span></button>
-          ${catList.map(function (c) { return h`<button class="seg" aria-pressed="${catalogFilter.cat === c ? 'true' : 'false'}" data-act="cat-filter" data-v="${c}">${c} <span class="n">${cats[c]}</span></button>`; })}
         </div>
       </div>
 
@@ -389,19 +370,15 @@ var App = (function () {
             <div class="item-t">${p.name}</div>
             <div class="item-m">${p.description || p.category}</div>
             <div class="row" style="margin-top:8px;gap:6px">
-              <span class="bdg neutral">${p.category}</span>
               ${p.basis === 'manual' ? UI.badge('warn', 'Orçar no local')
                 : p.basis === 'fixed' ? (p.priceCents > 0 ? UI.badge('ok', D.formatBRL(p.priceCents)) : UI.badge('bad', 'sem preço'))
                 : UI.badge('info', 'por m² do modelo')}
               ${p.requiresVisit ? h`<span class="bdg">Pede visita</span>` : ''}
-              ${p.requiresArtwork ? h`<span class="bdg">Exige arte</span>` : ''}
-              ${Number.isInteger(p.leadTimeDays) && p.leadTimeDays ? h`<span class="bdg">${p.leadTimeDays} dia${p.leadTimeDays === 1 ? '' : 's'}</span>` : ''}
             </div></div>
             <span style="color:var(--ink-4);flex:none;margin-top:4px">${icon('chev')}</span>
           </div></button>`;
-      })}</div>` : h`<div class="card">${UI.empty('search', 'Nada encontrado', 'Nenhum produto corresponde ao filtro.')}</div>`}`;
+      })}</div>` : h`<div class="card">${UI.empty('search', 'Nada encontrado', 'Nenhum serviço com esse nome.')}</div>`}`;
   }
-  on('cat-filter', function (el) { catalogFilter.cat = el.getAttribute('data-v'); render(); });
   on('cat-search', function (el) {
     catalogFilter.q = el.value;
     var main = document.getElementById('main');
@@ -635,26 +612,23 @@ var App = (function () {
       title: 'Seu acesso', subtitle: r.label || S.state.role,
       body: h`
         <p class="t-s">${r.description || ''}</p>
-        <div class="hr"></div>
-        <table class="brk">
-          <tr><td>Função no app</td><td>${r.label || S.state.role}</td></tr>
-          <tr><td>Origem da função</td><td>${S.state.roleSource}</td></tr>
-          <tr><td>${window.dnPlataforma ? 'Proprietário da ferramenta' : 'Proprietário do artefato'}</td><td>${me.isOwner ? 'sim' : 'não'}</td></tr>
-          <tr><td>Pode editar (plataforma)</td><td>${me.canEdit ? 'sim' : 'não'}</td></tr>
-          <tr><td>Pode gravar dados</td><td>${me.canWrite === null ? 'não informado' : me.canWrite ? 'sim' : 'não'}</td></tr>
-          <tr><td>Persistência</td><td>${S.state.persistent ? 'ativa' : 'INATIVA'}</td></tr>
-        </table>
-        <div class="hr"></div>
-        <h4 style="margin-bottom:8px">Permissões ativas</h4>
-        <div class="row" style="gap:6px">${Rbac.permissionsOf(S.state.role).map(function (p) { return h`<span class="bdg neutral">${Rbac.PERMISSIONS[p] || p}</span>`; })}</div>
-        <div class="hr"></div>
-        ${UI.note('info', 'A função do app só restringe: ela nunca concede escrita a quem a plataforma não autoriza. Quem não pode gravar tem a gravação recusada pelo banco, não só pela tela.')}`,
+        ${!S.state.persistent ? h`<div style="margin-top:12px">${UI.note('bad', 'Nada está sendo salvo nesta sessão.')}</div>` : ''}
+        <details class="dt-tec" style="margin-top:14px"><summary>Detalhes técnicos</summary>
+          <table class="brk" style="margin-top:8px">
+            <tr><td>Origem da função</td><td>${S.state.roleSource}</td></tr>
+            <tr><td>Proprietário da ferramenta</td><td>${me.isOwner ? 'sim' : 'não'}</td></tr>
+            <tr><td>Pode gravar dados</td><td>${me.canWrite === null ? 'não informado' : me.canWrite ? 'sim' : 'não'}</td></tr>
+            <tr><td>Salvamento</td><td>${S.state.persistent ? 'ativo' : 'INATIVO'}</td></tr>
+          </table>
+          <div class="row" style="gap:6px;margin-top:10px">${Rbac.permissionsOf(S.state.role).map(function (p) { return h`<span class="bdg neutral">${Rbac.PERMISSIONS[p] || p}</span>`; })}</div>
+        </details>`,
       footerHtml: h`<button class="btn btn-p" data-sheet-close>Fechar</button>`
     });
   });
 
   return {
     route: function () { return route; }, go: go, render: render, renderShell: renderShell,
-    on: on, openConfigurator: openConfigurator, kpis: kpis, visibleNav: visibleNav
+    on: on, openConfigurator: openConfigurator, kpis: kpis, visibleNav: visibleNav, menuNav: menuNav,
+    ambienteTeste: ambienteTeste
   };
 })();

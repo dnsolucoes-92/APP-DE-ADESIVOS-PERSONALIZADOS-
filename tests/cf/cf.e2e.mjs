@@ -335,7 +335,7 @@ test('equipe (tela): o proprietário cria um acesso, a pessoa entra pelo link; l
   await page.evaluate(() => { location.hash = '#/settings/team'; });
   const sec = page.locator('[data-cfe]');
   await sec.waitFor();
-  assert.match(await page.locator('#main').innerText(), /O servidor confere a função em toda gravação/);
+  assert.match(await page.locator('#main').innerText(), /Acessos da equipe/);
   assert.doesNotMatch(await page.locator('#main').innerText(), /isolamento de verdade exige o backend/);
   await page.locator('[data-cfe-pessoa]').first().waitFor();
 

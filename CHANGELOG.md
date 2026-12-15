@@ -1,5 +1,20 @@
 # Histórico de mudanças
 
+## 2026-12-15: gestor enxuto (avaliação pelos vídeos do proprietário)
+- **Endereço de teste identificado:** os vídeos mostram o uso em `dn-adesivos-hml…` (homologação). Nesse endereço aparece agora uma faixa vermelha "ENDEREÇO DE TESTE" com o link do oficial. O que é lançado lá não está na produção.
+- **Menu:** Painel, Orçamentos, Pedidos, Clientes, Instalações, Configuração. Saíram do menu "Serviços" (o catálogo vira a tela "Novo orçamento", aberta pelos botões de criar) e "Auditoria" (vira "Histórico de alterações" dentro da Configuração). As rotas continuam funcionando.
+- **Cabeçalho:** sem a linha "Proprietário da empresa · dono da ferramenta". "Seu acesso" mostra só a função; permissões e origem ficam em "Detalhes técnicos", recolhido.
+- **Configuração em linguagem simples:** Link do cliente, Meus preços, Serviços que eu faço, Empresa, Equipe, Backup, Histórico de alterações.
+- **Link do cliente:** primeiro o link e o botão de copiar, a situação dos preços numa linha ("em dia" ou "desatualizados") e "Receber o pedido do cliente". Pagamento (InfinitePay) e a lista do que o cliente pode pedir ficam recolhidos; impressão digital e explicações técnicas saíram.
+- **Serviços que eu faço:** só os em uso; os fora de uso ficam em "Fora de uso (N)", recolhido. O "Novo orçamento" lista só serviços em uso, sem filtros de categoria nem selos de arte/prazo.
+- **Orçamento:** sem os selos "tabela vN", "sem custo" e a margem por item. Custo, margem e lucro numa linha discreta "Só você vê". "Composição" virou "Custo e margem". Ações: o botão principal do status, "Mandar pelo WhatsApp" e "Mais opções" (Imprimir/PDF, Baixar, Link de pagamento).
+- **Equipe e Backup:** matriz de permissões recolhida; explicação de PWA/instalação removida; backup primeiro, atalho no celular recolhido.
+- **Painel:** "Mais números" virou "Orçamentos recentes" (sem a grade de indicadores e o ranking).
+- Defeito visual corrigido: campo do tipo endereço (link do cliente) aparecia sem o estilo dos outros campos.
+- Nada mudou no cálculo, no código DN1, nas permissões nem no servidor.
+- Testes: 64 núcleo, 34 navegador (1 novo: menu enxuto, Configuração e aviso de teste), 19 Cloudflare (tela de Equipe ajustada ao texto novo).
+- **Não publicado:** aguarda autorização do proprietário.
+
 ## 2026-12-11 (3): editar e excluir orçamento e pedido
 - **Orçamento:** botão "Editar orçamento" em qualquer status antes de virar pedido (volta para rascunho, fica no histórico). Em edição: "Definir cliente"/"Trocar"/"Editar" (nome, telefone…), itens (Adicionar, Editar, excluir item), "Alterar datas" (validade e data da instalação, que já preenche o pedido). "Excluir orçamento" com confirmação, só proprietário e administrador.
 - **Pedido:** "Mudar data da instalação" (no histórico), editar o cliente, "Excluir pedido" só sem pagamento (o orçamento volta a aprovado para ser editado). Com pagamento, continua "Cancelar".
