@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Documentação DN Adesivos</title>
+<meta name="claude:search" content="Documentação técnica e operacional de um aplicativo de orçamentos e gestão de serviços de instalação de adesivos. Reúne endereços, onde ficam as chaves de acesso e como trocá-las, arquitetura, API, banco de dados, permissões, regras de negócio, formato do código de pedido e passo a passo de publicação. Manual de referência em página única, com índice de seções e botões de copiar comandos.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#101418);--ink:light-dark(#101418,#eef1f4);--mut:light-dark(#4c5661,#a7b0ba);--line:light-dark(#e3e7eb,#2a323a);--soft:light-dark(#f4f6f8,#171d23);--y:#ffd84a;--yi:#101418;--blue:light-dark(#1d4ed8,#8fb0ff);--red:light-dark(#b42318,#ff8a80);--ok:light-dark(#067647,#6fdca6)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Manrope,system-ui,sans-serif;overflow-x:clip}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}code{overflow-wrap:anywhere}html{scroll-padding-top:72px}
+a{color:var(--blue)}
+main,header>div,nav>div{max-width:1100px;margin:0 auto;padding:0 18px}
+header{border-bottom:1px solid var(--line)}
+header>div{padding-top:36px;padding-bottom:30px}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 12px;font-weight:800}
+h2{font-size:26px;line-height:1.15;margin:0 0 6px;font-weight:800}
+h3{font-size:18px;margin:22px 0 6px}
+p{max-width:70ch}
+.lead{font-size:18px;color:var(--mut);margin:0}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:4px;padding:8px 0;white-space:nowrap}
+nav a{padding:8px 12px;border-radius:8px;text-decoration:none;color:var(--ink);font-weight:600;font-size:14px}
+nav a:hover,nav a:focus-visible{background:var(--soft)}
+@media(max-width:900px){nav{position:static}}
+section{padding:40px 0;border-bottom:1px solid var(--line)}
+section>.sub{color:var(--mut);margin:0 0 18px}
+.top{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:28px;align-items:start;margin-top:26px}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}}
+.key{background:var(--y);color:var(--yi);border-radius:14px;padding:22px}
+.key h2{font-size:22px}
+.key ol{margin:8px 0 0;padding-left:20px}.key li{margin:6px 0}
+.key a{color:#0b2a8a;font-weight:700}
+.flow{display:grid;gap:10px}
+.step{display:flex;gap:12px;align-items:center;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.step b{display:block}.step span{color:var(--mut);font-size:14px}
+.arrow{text-align:center;color:var(--mut);font-size:18px;line-height:1}
+.ic{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:var(--bg);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 10px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mut);font-weight:700}
+td code,p code,li code{background:var(--soft);padding:1px 5px;border-radius:5px;font-size:.92em}
+.links{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.lk{border:1px solid var(--line);border-radius:12px;padding:14px 16px;text-decoration:none;color:var(--ink);display:block}
+.lk:hover,.lk:focus-visible{border-color:var(--blue)}
+.lk b{display:block}.lk span{color:var(--mut);font-size:14px}.lk code{color:var(--blue);font-size:13px}
+.warn{border-left:4px solid var(--red);background:var(--soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0;max-width:80ch}
+.okb{border-left:4px solid var(--ok);background:var(--soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:16px 0;max-width:80ch}
+.code{position:relative;margin:10px 0}
+.code pre{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin:0;font-size:14px;line-height:1.5}
+.cp{position:absolute;top:8px;right:8px;font:600 13px Manrope,sans-serif;padding:6px 10px;min-height:32px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.cp:focus-visible,nav a:focus-visible,.lk:focus-visible{outline:2px solid var(--blue);outline-offset:2px}
+.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 8px;border-radius:99px;background:var(--soft);border:1px solid var(--line)}
+.tag.r{color:var(--red)}.tag.g{color:var(--ok)}
+footer{padding:30px 0 50px;color:var(--mut);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut);font-weight:700}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<header><div>
+<h1>Documentação DN Adesivos</h1>
+<p class="lead">Sistema de orçamento e gestão de instalação de adesivos da DN Soluções Personalizadas: o gestor do proprietário e o link de orçamento do cliente. Atualizada em 16/12/2026.</p>
+</div></header>
+
+<nav aria-label="Seções"><div><div class="scroll">
+<a href="#resumo">Resumo</a><a href="#enderecos">Endereços</a><a href="#chaves">Chaves e acessos</a><a href="#uso">Uso no dia a dia</a><a href="#arquitetura">Como funciona</a><a href="#api">API</a><a href="#banco">Banco</a><a href="#funcoes">Funções</a><a href="#regras">Regras</a><a href="#dn1">Código DN1</a><a href="#publicar">Publicar</a><a href="#backup">Backup e custos</a><a href="#estado">Estado atual</a>
+</div></div></nav>
+
+<main>
+<section id="resumo">
+<div class="top">
+<div class="key">
+<h2>O essencial</h2>
+<ol>
+<li><b>Seu gestor:</b> <a href="https://dn-adesivos.dn-grafica.workers.dev">dn-adesivos.dn-grafica.workers.dev</a>, aberto pelo seu link de proprietário.</li>
+<li><b>Link do cliente:</b> <a href="https://dn-adesivos.dn-grafica.workers.dev/#orcamento">dn-adesivos.dn-grafica.workers.dev/#orcamento</a></li>
+<li><b>Não use o endereço com <code>-hml</code></b> no dia a dia: é o de teste, e o que você lança lá não vale.</li>
+<li><b>Nenhuma chave está escrita nesta página.</b> A seção <a href="#chaves">Chaves e acessos</a> diz onde cada uma fica e como trocá-la.</li>
+<li><b>Pendente:</b> a versão enxuta do gestor está pronta e testada, mas não publicada, porque a chave da Cloudflare foi recusada.</li>
+</ol>
+</div>
+<div class="flow" aria-label="Caminho de um pedido">
+<div class="step"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/></svg></div><div><b>Cliente abre o link</b><span>escolhe o serviço, a medida e a região e vê o preço</span></div></div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="step"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 1-13.5 7.8L3 21l1.2-4.5A9 9 0 1 1 21 12z"/></svg></div><div><b>Envia pelo WhatsApp</b><span>a mensagem leva o código DN1, que também vai para o servidor</span></div></div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="step"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v12H4z"/><path d="M8 20h8M12 16v4"/></svg></div><div><b>Você monta o orçamento</b><span>"Pedidos do site" no gestor; o preço é recalculado pela sua tabela</span></div></div>
+<div class="arrow" aria-hidden="true">↓</div>
+<div class="step"><div class="ic"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12l5 5L20 7"/></svg></div><div><b>Aprovado vira pedido</b><span>sinal, instalação, saldo e serviço finalizado</span></div></div>
+</div>
+</div>
+</section>
+
+<section id="enderecos">
+<h2>Endereços</h2>
+<p class="sub">Todos os links do sistema. Tocar abre fora desta página.</p>
+<div class="links">
+<a class="lk" href="https://dn-adesivos.dn-grafica.workers.dev"><b>Gestor (oficial)</b><span>produção: os dados de verdade ficam aqui</span><br><code>dn-adesivos.dn-grafica.workers.dev</code></a>
+<a class="lk" href="https://dn-adesivos.dn-grafica.workers.dev/#orcamento"><b>Link do cliente (oficial)</b><span>é este que você manda para o cliente</span><br><code>…workers.dev/#orcamento</code></a>
+<a class="lk" href="https://dn-adesivos-hml.dn-grafica.workers.dev"><b>Endereço de teste</b><span>homologação; mostra uma faixa vermelha depois da próxima publicação</span><br><code>dn-adesivos-hml.dn-grafica.workers.dev</code></a>
+<a class="lk" href="https://dn-adesivos.dn-grafica.workers.dev/precos-publicos.json"><b>Tabela pública de preços</b><span>o que o link do cliente lê; sem custo nem margem</span><br><code>/precos-publicos.json</code></a>
+<a class="lk" href="https://github.com/dnsolucoes-92/APP-DE-ADESIVOS-PERSONALIZADOS-"><b>Código-fonte (GitHub, privado)</b><span>trabalho recente no ramo <code>ccr-6e3eacab-uhzpzl</code></span><br><code>dnsolucoes-92/APP-DE-ADESIVOS-PERSONALIZADOS-</code></a>
+<a class="lk" href="https://dash.cloudflare.com/"><b>Painel da Cloudflare</b><span>Workers <code>dn-adesivos</code> e <code>dn-adesivos-hml</code>, bancos D1 de mesmo nome</span><br><code>dash.cloudflare.com</code></a>
+<a class="lk" href="https://claude.ai/artifact/JFUTxxrm8cbuxAyCddQoPR"><b>Versão antiga (artifact)</b><span>primeira versão, dentro do Claude; serve para baixar o backup antigo</span><br><code>claude.ai/artifact/…</code></a>
+</div>
+</section>
+
+<section id="chaves">
+<h2>Chaves e acessos</h2>
+<p class="sub">Onde cada chave fica e como trocá-la. Os valores não estão aqui de propósito: esta página pode ser compartilhada, e quem tem a chave entra no sistema.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Chave</th><th>Para que serve</th><th>Onde fica</th><th>Como trocar</th></tr></thead>
+<tbody>
+<tr><td><b>Link do proprietário</b> <span class="tag r">secreto</span></td><td>Entrar no gestor como dono, com acesso total</td><td>Arquivos <code>acesso-proprietario-producao.txt</code> (oficial) e <code>acesso-proprietario-hml.txt</code> (teste), na pasta do projeto desta sessão. Ficam fora do GitHub. No banco fica só o hash SHA-256, não o código.</td><td>Script <code>scripts/cf-acesso-proprietario.mjs</code> com <code>--env producao</code>. O link antigo para na hora. Não existe troca pela tela.</td></tr>
+<tr><td><b>Links da equipe</b> <span class="tag r">secreto</span></td><td>Cada pessoa entra pelo próprio link, sem senha</td><td>Aparecem uma única vez ao criar o acesso. No banco fica só o hash.</td><td>Configuração → Equipe → "Gerar link novo" ou "Desativar acesso". Vale na hora, em qualquer aparelho.</td></tr>
+<tr><td><b>Chave da Cloudflare</b> (API token) <span class="tag r">secreto</span></td><td>Publicar novas versões e mexer no banco</td><td>No painel da Cloudflare: My Profile → API Tokens. Nesta sessão do Claude ela fica guardada em "Network secrets", no item <code>api.cloudflare.com</code>, e nunca aparece no código.</td><td>Criar uma chave nova com o modelo "Edit Cloudflare Workers" + permissão "D1: Edit" e substituir a antiga. <b>Hoje está sendo recusada</b> e precisa ser trocada.</td></tr>
+<tr><td><b>Cookie de sessão</b> <code>dn_s</code></td><td>Mantém você logado depois de abrir o link</td><td>No navegador, protegido (HttpOnly, Secure, SameSite=Strict)</td><td>Sai sozinho no "Sair" ou quando o acesso é desativado</td></tr>
+<tr><td><b>InfiniteTag</b> <span class="tag g">pública</span></td><td>Monta o link de pagamento <code>pay.infinitepay.io/sua-tag/valor</code></td><td>Configuração → Link do cliente → Pagamento pelo link</td><td>Trocar na tela e salvar. Não é segredo.</td></tr>
+<tr><td><b>Identificador dos bancos D1</b> <span class="tag g">não é segredo</span></td><td>Liga o Worker ao banco certo</td><td><code>backend/wrangler.toml</code></td><td>Só muda se o banco for recriado</td></tr>
+<tr><td><b>Outras chaves no ambiente do Claude</b></td><td>Existem chaves salvas para <code>api.resend.com</code> e <code>api.supabase.com</code></td><td>Configuração do ambiente desta sessão</td><td>O aplicativo <b>não usa</b> nenhuma das duas. Podem ser removidas se não servirem a outro projeto.</td></tr>
+</tbody></table></div>
+<div class="warn"><b>Regras de segurança.</b> Nunca mande o link de proprietário a ninguém. Nunca coloque chave no código, no GitHub ou em print. Se um link vazar, troque-o na hora (equipe: pela tela; proprietário: pelo script). Backup do app (<code>dn-gestao-adesivos*.json</code>) tem dados de clientes: guarde fora do GitHub.</div>
+</section>
+
+<section id="uso">
+<h2>Uso no dia a dia</h2>
+<p class="sub">Onde fica cada coisa no gestor.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Tela</th><th>Para que serve</th></tr></thead>
+<tbody>
+<tr><td><b>Painel</b></td><td>"Isto precisa de você" (pedidos do site, orçamentos para enviar, clientes sem resposta, instalações), A receber, Recebido no mês, Próximas instalações, link do cliente</td></tr>
+<tr><td><b>Orçamentos</b></td><td>Criar, editar, mandar pelo WhatsApp, lembrar o cliente, aprovar e converter em pedido, excluir os de teste</td></tr>
+<tr><td><b>Pedidos</b></td><td>Sinal e saldo, data da instalação, etapas (Iniciar aplicação → Instalação concluída → Finalizar serviço), excluir pedido sem pagamento</td></tr>
+<tr><td><b>Clientes</b></td><td>Cadastro e histórico de cada cliente</td></tr>
+<tr><td><b>Instalações</b></td><td>Quadro das instalações por etapa</td></tr>
+<tr><td><b>Configuração</b></td><td>Link do cliente, Meus preços, Serviços que eu faço, Empresa, Equipe, Backup, Histórico de alterações</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="arquitetura">
+<h2>Como funciona</h2>
+<p class="sub">Um aplicativo web de arquivo único (HTML, CSS e JavaScript, sem framework) servido por um Worker da Cloudflare, com banco D1. Custo atual: zero, no plano gratuito.</p>
+<div class="code"><pre>navegador ──► Worker "dn-adesivos"  (backend/src/index.js)
+               ├─ /api/*                API: sessão, documentos, equipe, pedidos do site
+               │                        └─► banco D1 "dn-adesivos"
+               ├─ /precos-publicos.json tabela do cliente montada pelo servidor
+               └─ resto                 app estático (dist-cf/)</pre></div>
+<p>Sem sessão, o endereço abre o link do cliente. Com sessão (depois de abrir um link de acesso), abre o gestor. <code>#orcamento</code> força o link do cliente.</p>
+<h3>Módulos do código</h3>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Arquivo</th><th>O que faz</th></tr></thead>
+<tbody>
+<tr><td><code>src/core/domain.js</code></td><td>Dinheiro em centavos, percentuais, área, CPF/CNPJ (puro, testado)</td></tr>
+<tr><td><code>src/core/pricing.js</code></td><td>Motor de preço e deslocamento</td></tr>
+<tr><td><code>src/core/rbac.js</code></td><td>Funções e permissões, limites de desconto</td></tr>
+<tr><td><code>src/core/workflow.js</code></td><td>Etapas de orçamento e pedido, com travas</td></tr>
+<tr><td><code>src/core/publico.js</code></td><td>Tabela pública e link InfinitePay</td></tr>
+<tr><td><code>src/app/20-store.js</code></td><td>Gravação, auditoria e backup</td></tr>
+<tr><td><code>src/app/40…72-*.js</code></td><td>Telas do gestor: painel, orçamentos, pedidos, clientes, instalações, configuração, proposta e PDF</td></tr>
+<tr><td><code>src/app/75-cliente.js</code></td><td>Link do cliente (orçamentador)</td></tr>
+<tr><td><code>src/platform/cf-*.js</code></td><td>Ligação com o servidor Cloudflare, tela de equipe e pedidos do site</td></tr>
+<tr><td><code>backend/src/index.js</code></td><td>Servidor: API, permissões, rotina diária</td></tr>
+<tr><td><code>backend/migrations/*.sql</code></td><td>Estrutura do banco (0001 a 0004)</td></tr>
+<tr><td><code>tests/</code></td><td>64 testes de regras, 34 de tela e 19 da versão Cloudflare</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="api">
+<h2>API do servidor</h2>
+<p class="sub">Todas as gravações exigem sessão, o cabeçalho <code>x-dn</code> e a permissão da função. O servidor confere tudo; o navegador não decide.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Método e caminho</th><th>Quem</th><th>O que faz</th></tr></thead>
+<tbody>
+<tr><td><code>POST /api/login</code></td><td>qualquer um com código</td><td>Troca o código do link por um cookie de sessão</td></tr>
+<tr><td><code>POST /api/logout</code></td><td>logado</td><td>Encerra a sessão</td></tr>
+<tr><td><code>POST /api/pedidos-site</code></td><td>público</td><td>Recebe o código DN1 do cliente (até 10 por hora por origem e 300 por dia)</td></tr>
+<tr><td><code>GET /api/me</code></td><td>logado</td><td>Quem sou e qual minha função</td></tr>
+<tr><td><code>GET /api/col/&lt;coleção&gt;</code></td><td>logado</td><td>Lista uma coleção</td></tr>
+<tr><td><code>GET · PUT · DELETE /api/doc/&lt;coleção&gt;/&lt;id&gt;</code></td><td>conforme a função</td><td>Lê, grava ou exclui um documento</td></tr>
+<tr><td><code>GET /api/pedidos-site</code> · <code>POST …/&lt;id&gt;/status</code></td><td>quem cria orçamento</td><td>Lista e marca pedidos do site (montado ou descartado)</td></tr>
+<tr><td><code>POST /api/publicar-precos</code></td><td>proprietário</td><td>Monta e publica a tabela do cliente</td></tr>
+<tr><td><code>GET · POST /api/people</code> · <code>…/&lt;id&gt;/revoke</code> · <code>…/&lt;id&gt;/novo-link</code></td><td>proprietário</td><td>Equipe: listar, criar, desativar e trocar link</td></tr>
+<tr><td><code>GET /precos-publicos.json</code></td><td>público</td><td>Tabela do cliente, sem custo, margem ou imposto</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="banco">
+<h2>Banco de dados (D1)</h2>
+<p class="sub">Dois bancos separados: <code>dn-adesivos</code> (oficial) e <code>dn-adesivos-hml</code> (teste).</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Tabela</th><th>Conteúdo</th></tr></thead>
+<tbody>
+<tr><td><code>docs</code></td><td>Tudo do gestor, por coleção: empresa, preços, serviços, clientes, orçamentos, pedidos, pagamentos, contadores, funções</td></tr>
+<tr><td><code>audit_log</code></td><td>Histórico de alterações; só aceita acréscimo (gatilhos impedem apagar ou editar)</td></tr>
+<tr><td><code>access_keys</code></td><td>Acessos da equipe e do proprietário (só o hash dos códigos)</td></tr>
+<tr><td><code>site_orders</code></td><td>Pedidos que chegaram pelo link do cliente; os já tratados são apagados após 90 dias</td></tr>
+<tr><td><code>site_rate</code></td><td>Contadores do limite de envios</td></tr>
+<tr><td><code>public_prices</code></td><td>Tabela do cliente publicada</td></tr>
+</tbody></table></div>
+<p>Rotina diária às 03:17 (Brasília): limpa pedidos do site tratados há mais de 90 dias e contadores antigos.</p>
+</section>
+
+<section id="funcoes">
+<h2>Funções e permissões</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Função</th><th>O que pode</th><th>Desconto máximo</th></tr></thead>
+<tbody>
+<tr><td><b>Proprietário</b></td><td>Tudo: preços, equipe, excluir, backup</td><td>100%</td></tr>
+<tr><td><b>Administrador</b></td><td>Opera tudo, menos trocar regra de preço e mexer em usuários</td><td>15%</td></tr>
+<tr><td><b>Comercial</b></td><td>Cadastra cliente, orça, negocia e acompanha; não vê custo nem exclui</td><td>5%</td></tr>
+<tr><td><b>Produção</b></td><td>Vê pedidos aprovados e arquivos técnicos; nada comercial</td><td>—</td></tr>
+</tbody></table></div>
+<p>Pessoa sem função só consulta. Ninguém vira proprietário pela API: o proprietário é definido pela chave de instalação.</p>
+</section>
+
+<section id="regras">
+<h2>Regras de negócio</h2>
+<p class="sub">Não mudam sem autorização do proprietário. Detalhes e testes de cada uma em <code>docs/REGRAS-DE-NEGOCIO.md</code>.</p>
+<div class="scroll"><table class="stack">
+<thead><tr><th>#</th><th>Regra</th></tr></thead>
+<tbody>
+<tr><td>R1</td><td>Você define o preço de venda. Serviço sem preço não vira R$ 0: fica "valor a definir".</td></tr>
+<tr><td>R2–R3</td><td>Dinheiro em centavos inteiros; percentual em pontos-base (10000 = 100%).</td></tr>
+<tr><td>R4</td><td>O orçamento guarda o preço do dia; mudar a tabela não altera orçamento já feito.</td></tr>
+<tr><td>R5</td><td>Deslocamento é por orçamento: à parte, embutido no preço ou não cobrado.</td></tr>
+<tr><td>R6–R6c</td><td>Visita técnica é opcional, combinada e cobrada. Deslocamento e visita entram na conta da margem.</td></tr>
+<tr><td>R6d</td><td>Pagamento na hora pelo link quando o preço fecha online; o recebimento é confirmado pela equipe.</td></tr>
+<tr><td>R6e</td><td>Orçamento enviado sem resposta há 3 dias aparece para lembrar o cliente.</td></tr>
+<tr><td>R6f</td><td>Pedido em caminho curto: agendar, iniciar aplicação, instalação concluída, finalizar.</td></tr>
+<tr><td>R6g</td><td>Editar e excluir orçamento e pedido; excluir só proprietário e administrador; pedido com pagamento só cancela.</td></tr>
+<tr><td>R7</td><td>Impostos e taxa de cartão reduzem a margem; o preço não é inflado.</td></tr>
+<tr><td>R8</td><td>Arredondamento para cima em múltiplos de R$ 10, por item.</td></tr>
+<tr><td>R9–R10</td><td>Instalação exige sinal pago e arte aprovada; finalizar exige saldo quitado.</td></tr>
+<tr><td>R11–R12</td><td>Pedido do cliente é sempre recalculado pela sua tabela; o valor do código é só referência.</td></tr>
+<tr><td>R13</td><td>A tabela pública nunca mostra custo, margem, imposto ou chave.</td></tr>
+<tr><td>R14–R16</td><td>Limite de desconto por função; etapa inválida é recusada com motivo; restaurar backup não apaga nada.</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="dn1">
+<h2>Código DN1 (pedido do cliente)</h2>
+<p class="sub">Vai no fim da mensagem de WhatsApp do cliente e, ao mesmo tempo, para o servidor. Colado em Configuração → Link do cliente, monta o orçamento sozinho.</p>
+<div class="code"><button class="cp" type="button">Copiar</button><pre>DN1|serviço|modelo|largura|altura|quantidade|região|data|total|tabela|nome|telefone|observação[|1]|soma</pre></div>
+<p>O 13º campo <code>1</code> aparece só quando o cliente pede visita técnica. A <code>soma</code> (8 caracteres) detecta código cortado ou alterado, mas não é assinatura. Por isso o valor nunca vira preço: o gestor recalcula com a tabela do dia e mostra a diferença. O formato antigo <code>DN1.&lt;base64&gt;.&lt;soma&gt;</code> continua aceito.</p>
+</section>
+
+<section id="publicar">
+<h2>Comandos e publicação</h2>
+<p class="sub">Requisitos: Node.js 20 ou superior e a chave da Cloudflare no terminal. Publicação só com autorização do proprietário: primeiro o teste, depois o oficial.</p>
+<h3>Testar</h3>
+<div class="code"><button class="cp" type="button">Copiar</button><pre>npm install
+npm test            # regras de negócio
+npm run test:e2e    # telas no navegador
+npm run build:cf && npm run test:cf   # versão Cloudflare completa</pre></div>
+<h3>Publicar no teste e conferir</h3>
+<div class="code"><button class="cp" type="button">Copiar</button><pre>npm run build:cf
+cd backend && npx wrangler deploy && cd ..
+node scripts/cf-verificar.mjs --url https://dn-adesivos-hml.dn-grafica.workers.dev --acesso acesso-proprietario-hml.txt</pre></div>
+<h3>Publicar no oficial e conferir</h3>
+<div class="code"><button class="cp" type="button">Copiar</button><pre>npm run build:cf
+cd backend && npx wrangler deploy --env producao && cd ..
+node scripts/cf-verificar.mjs --url https://dn-adesivos.dn-grafica.workers.dev --acesso acesso-proprietario-producao.txt</pre></div>
+<p>A conferência faz 8 checagens no endereço real (tabela pública sem custo, login, cookie protegido, link do cliente, equipe). Se houver migração nova de banco, antes: <code>npx wrangler d1 migrations apply dn-adesivos --remote --env producao</code>.</p>
+<h3>Rodar no computador</h3>
+<div class="code"><button class="cp" type="button">Copiar</button><pre>npm run cf:dev     # tudo local em http://127.0.0.1:8787, com banco local
+node scripts/cf-acesso-proprietario.mjs --local --url http://127.0.0.1:8787</pre></div>
+</section>
+
+<section id="backup">
+<h2>Backup, recuperação e custos</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Item</th><th>Como funciona</th></tr></thead>
+<tbody>
+<tr><td><b>Backup do app</b></td><td>Configuração → Backup → Baixar backup. Arquivo com clientes, orçamentos, pedidos e pagamentos. Restaurar não apaga nada.</td></tr>
+<tr><td><b>Volta no tempo do banco</b></td><td>A Cloudflare restaura o banco para qualquer minuto dos últimos 7 dias (<code>wrangler d1 time-travel restore</code>), grátis.</td></tr>
+<tr><td><b>Custo</b></td><td>R$ 0. Plano gratuito: 100 mil requisições por dia no Worker; 5 GB e 100 mil gravações por dia no banco. Passou do limite, para até o dia seguinte. Não há cobrança automática.</td></tr>
+<tr><td><b>Monitoramento</b></td><td>Registros ligados no painel da Cloudflare (Workers → dn-adesivos → Logs).</td></tr>
+</tbody></table></div>
+</section>
+
+<section id="estado">
+<h2>Estado atual</h2>
+<div class="scroll"><table class="stack">
+<thead><tr><th>Item</th><th>Situação</th></tr></thead>
+<tbody>
+<tr><td>Gestor oficial no ar</td><td><span class="tag g">publicado</span> versão de 11/12 (editar e excluir orçamento e pedido)</td></tr>
+<tr><td>Gestor enxuto (menu menor, Configuração simples, faixa de teste)</td><td><span class="tag">pronto, não publicado</span> testes 64 + 34 + 19 passando; aguarda a chave da Cloudflare</td></tr>
+<tr><td>Chave da Cloudflare</td><td><span class="tag r">recusada</span> precisa ser trocada</td></tr>
+<tr><td>Preços</td><td><span class="tag r">não validados</span> custos de referência; revisar em Configuração → Meus preços</td></tr>
+<tr><td>Dados do artifact antigo</td><td><span class="tag">a decidir</span> baixar o backup lá e restaurar no oficial, se ainda houver dados úteis</td></tr>
+<tr><td>Envio de arte pelo cliente e app de computador</td><td><span class="tag">não existe nesta versão</span></td></tr>
+</tbody></table></div>
+<div class="okb">Mais detalhes no repositório: <code>README.md</code>, <code>docs/BACKEND.md</code>, <code>docs/ARQUITETURA.md</code>, <code>docs/DECISOES.md</code>, <code>docs/AUDITORIA.md</code> e <code>CHANGELOG.md</code>.</div>
+</section>
+</main>
+<footer><div style="max-width:1100px;margin:0 auto;padding:0 18px">DN Soluções Personalizadas · documentação gerada a partir do código do repositório em 16/12/2026.</div></footer>
+<script>
+{
+  for (const b of document.querySelectorAll('.cp')) {
+    b.addEventListener('click', async () => {
+      const t = b.nextElementSibling.textContent;
+      try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado'; }
+      catch (e) { b.textContent = 'Selecione e copie'; }
+      setTimeout(() => { b.textContent = 'Copiar'; }, 1800);
+    });
+  }
+}
+</script>
+</body>
+</html>
